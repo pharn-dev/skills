@@ -14,11 +14,11 @@
         "effort": "high"
       },
       "spec": {
-        "model": "opus",
+        "model": "fable",
         "effort": "high"
       },
       "plan": {
-        "model": "opus",
+        "model": "fable",
         "effort": "high"
       },
       "grill": {
@@ -46,8 +46,8 @@
         "effort": "high"
       },
       "review": {
-        "model": "opus",
-        "effort": "high"
+        "model": "fable",
+        "effort": "extra"
       },
       "memory-promote": {
         "model": "opus",
