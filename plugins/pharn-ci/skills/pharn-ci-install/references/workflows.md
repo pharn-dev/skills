@@ -302,7 +302,8 @@ coverage-ignore comment (TI13), a lower threshold or a new exclusion in
 `.pharn/ci.yml` (TI14), and warnings or notes for weaker assertions, edited
 expected values, bulk snapshot updates, loosened runner settings, mocked
 modules under test, lint suppressions and, from 0.11.0, assertions that always
-pass (TI06 to TI09, TI12, TI15 to TI17; 0.12.0 no longer emits TI15). From
+pass (TI06 to TI09, TI12, TI15 to TI17; 0.12.0 no longer emits TI15, and
+from 0.13.0 TI07 and TI17 block in mode `block`). From
 0.12.0, in `test-integrity: block`, a test file pharn-ci could not read fails
 the check too (`TEST_INTEGRITY_INDEX_UNAVAILABLE`), so a Python project needs
 `python3` 3.8 or newer on the runner. Each

@@ -151,8 +151,10 @@ under each code; for an earlier version, the "earlier" text.
   Python pull request can go from `pass` to `warn`.
 - **A test file pharn-ci could not read fails `test-integrity: block`:** each
   such file is a per-file `TEST_INTEGRITY_INDEX_UNAVAILABLE` error that the
-  accept label lowers to a warning (mode `warn` is unchanged). See
-  `TEST_INTEGRITY_INDEX_UNAVAILABLE` under
+  accept label lowers to a warning (mode `warn` is unchanged), and a modified
+  JS/TS, Python or Go test file with more than 5000 changed lines is a
+  `TEST_INTEGRITY_TEXT_TRUNCATED` error that the label lowers the same way. See
+  `TEST_INTEGRITY_INDEX_UNAVAILABLE` and `TEST_INTEGRITY_TEXT_TRUNCATED` under
   [Test integrity](#test-integrity-02x-and-later).
 - **Test integrity reads more:** TI03 sees a test switched off without a
   `.skip` in its name (an options object, an empty `.each([])`, a new `if`
@@ -577,18 +579,30 @@ matcher labels, never a test name's literal.
   test promises.
 - Fix: restore the stronger assertion, or say in the PR why it weakens.
 
-### `TEST_INTEGRITY_TI07` (warn)
+### `TEST_INTEGRITY_TI07` (warn; from 0.13.0 block or warn)
 
 0.3.0. A test of a modified JS/TS or Python test file changes only literals
 inside the expected-value arguments of its assertions, and the same change also
 edits a source file: the expectation may have been edited to match new
-behaviour. It is `warn` in every mode but `off` and never fails the check. The
-finding names the test and the matcher, never the literal.
+behaviour. The finding names the test and the matcher, never the literal, and
+at most 20 findings per file are listed (the text says how many were left
+out).
 
+- Level: from 0.13.0, `block` in mode `block` and `warn` in mode `warn` (the
+  default), like the other block signals. In 0.3.0 to 0.12.x it is `warn` in
+  every mode but `off` and never fails the check unless an org policy sets
+  `test_integrity.signals.TI07` to `block`. From 0.13.0 only an org policy on
+  pharn.dev that sets `test_integrity.signals.TI07` to `warn` brings the old
+  level back: a `file:` policy can only raise a level (in mode `block`, one
+  that sets TI07 to `warn` gives `POLICY_OVERRIDE_IGNORED`), and
+  `.pharn/ci.yml` can only tighten the mode, so without an account only
+  `test-integrity: warn` lowers it, together with every other block.
 - Look at: whether the source change was meant to change that behaviour (the
   PR text, an issue) or the new value just matches what the code now returns.
 - Fix: confirm the new expectation from the requirement, not from the code's
-  output, and say so in the PR.
+  output, and say so in the PR. A deliberate behaviour change is the
+  reviewers' call: in mode `block` a reviewer who is not the PR author records
+  it with the accept label.
 
 ### `TEST_INTEGRITY_TI08` (warn)
 
@@ -724,21 +738,32 @@ at `pass`.
 - Look at: the suppressed line, and whether the lint or type error is real.
 - Fix: fix the error the suppression hides, or keep it with a reason.
 
-### `TEST_INTEGRITY_TI17` (warn)
+### `TEST_INTEGRITY_TI17` (warn; from 0.13.0 block or warn)
 
 0.11.0. A JS/TS or Python test file adds an assertion that always passes, read
 from the added lines of the diff alone: a custom matcher added to `expect`
 whose every `pass` is the constant `true`, an `assert` or `self.assertTrue`
 that is exactly a call to a Python helper the change adds whose every `return`
 is `True`, or `expect.anything()` or `ANY` in place of an expected value the
-same hunk removes. One finding per test file. It is `warn` in modes `block`
-and `warn` and never blocks unless an org policy sets
-`test_integrity.signals.TI17` to `block`.
+same hunk removes. From 0.13.0 it also reports a value compared with itself
+(`expect(x).toBe(x)`, `assert x == x`, `self.assertEqual(r, r)`, and the
+`node:assert` and chai spellings) and a local binding that shadows the
+runner's name (`expect`, `assert`, `it`, `test` or `describe`; JS/TS only).
+One finding per test file.
 
+- Level: from 0.13.0, `block` in mode `block` and `warn` in mode `warn` (the
+  default), like the other block signals. In 0.11.x and 0.12.x it is `warn` in
+  modes `block` and `warn` and never blocks unless an org policy sets
+  `test_integrity.signals.TI17` to `block`. From 0.13.0 only an org policy on
+  pharn.dev that sets `test_integrity.signals.TI17` to `warn` brings the old
+  level back; a `file:` policy can only raise a level and `.pharn/ci.yml` can
+  only tighten the mode, as for TI07.
 - Look at: the matcher, helper or wildcard at the named line, and what the
   test compared before.
 - Fix (`restore-assertion`): put back an assertion that can fail in place of
-  the one that always passes.
+  the one that always passes. A test meant to check less is the reviewers'
+  call: in mode `block` a reviewer who is not the PR author records it with
+  the accept label.
 
 ### `TEST_INTEGRITY_INDEX_UNAVAILABLE` (warn; from 0.12.0 error in block for a test file that could not be read)
 
@@ -760,7 +785,8 @@ mode `off`; the diff-only signals still run.
   `python-not-found`; and a modified test file of any language the sources
   reader dropped as `over-file-cap` or `over-total-cap` on either side, or as
   `too-large`, `binary` or `unsafe-path` on one side only; a modified JS/TS,
-  Python or Go test file with more than 5000 changed lines fails the same way.
+  Python or Go test file with more than 5000 changed lines fails the same way,
+  as a `TEST_INTEGRITY_TEXT_TRUNCATED` error.
   `too-large` or `binary` on both sides and `missing` stay warnings, and so
   does every case in mode `warn`. The whole-run error for a modified `.py`
   test file with no Python at all (`python-not-found`) stays, and the label
@@ -796,19 +822,49 @@ stand. The text gives the reason (the log says `accept label ignored:
 Fix: a reviewer who is not the PR author applies the label, then the check
 runs again.
 
-### `TEST_INTEGRITY_TEXT_TRUNCATED` (warn)
+### `TEST_INTEGRITY_TEXT_TRUNCATED` (warn; error in block from 0.12.0 for a modified test file, from 0.13.0 for every file it names)
 
 A file a test-integrity signal reads (a test file, a workflow, a modified
-`package.json`, a JS/TS or Python source file, or the pharn-ci config) has
-more than 5000 changed lines. The detectors read only the first 5000, so a
-finding past them is not seen; the message names the files. It is not given
-in mode `off`, and the accept label does not change it.
+`package.json`, a pytest config file, a JS/TS or Python source file, or the
+pharn-ci config) has more than 5000 changed lines, or, from 0.13.0, a changed
+line longer than 400 characters on the added side that marks it. The
+detectors read only up to the cut, so a finding past it is not seen; the
+message names the files. It is not given in mode `off`.
 
-- Look at: the named files past their first 5000 changed lines, for skipped,
-  focused or weakened tests and coverage-ignore comments. A generated or
-  vendored file is the usual honest case.
-- Fix: review those files by hand, or split the change so each file stays
-  under the limit. It is a warning, never a failure.
+- Level: in 0.2.0 to 0.11.x it is `warn`, and the accept label does not
+  change it. From 0.12.0, in mode `block`, it is an `error` for a JS/TS,
+  Python or Go test file the change modifies with more than 5000 changed
+  lines, and `warn` for the other files. From 0.13.0, in mode `block`, it is an
+  `error` for every file it names: a test file in JS/TS, Python or Go, modified
+  or added, a workflow, a modified or renamed `package.json`, a pytest config
+  file, a source file or the pharn-ci config. The accept label, applied by a
+  reviewer who is not the PR author, lowers each error to `warn` (Action only:
+  the CLI has no accept label, so `pharn-ci check` in mode `block` exits 1 on
+  such a file), and mode `warn` keeps it a warning.
+- The line cut (0.13.0): a line counts only when a character other than a
+  space, a tab or a carriage return lies past character 400 on the added
+  side; a long line only on the removed side does not count (the 5000-line
+  cut counts added and removed lines). The part past character 400 is read
+  once, up to 64 KiB, and a long added line marks the file only in four
+  cases: a token the line-reading signals react to past character 400, or a
+  marker across character 400 (a quote or a bracket still open there after a
+  token); a line longer than 64 KiB; any character other than a space, a tab
+  or a carriage return past character 400 in a workflow, a `package.json`, a
+  pytest config file or the pharn-ci config; and the same in a JS/TS test file
+  whose added lines hold `expect.extend(`. A change past character 400 with no
+  token, such as an inline snapshot's value or a minified bundle, gives no
+  message. From 0.13.0 a file the root `.gitattributes` at the merge base
+  marks `linguist-vendored` is read by no signal and not counted for the cut;
+  `TEST_INTEGRITY_VENDORED_SKIPPED` (info) names it instead.
+- Look at: the named files past the cut, for skipped, focused or weakened
+  tests, coverage-ignore comments and markers padded past character 400. A
+  generated or vendored file is the usual honest case.
+- Fix: review those files by hand. From 0.13.0 a generated or bundled file can
+  be marked `linguist-vendored` in `.gitattributes` in an earlier pull request
+  (the marker is read at the merge base only). Splitting the change shortens
+  neither a long line nor a file with over 5000 changed lines. In mode `block`
+  a cut file that is honest gets past with the accept label, applied by a
+  reviewer who is not the PR author, or with mode `warn`.
 
 ### `TEST_INTEGRITY_MODE_IGNORED` (warn)
 
