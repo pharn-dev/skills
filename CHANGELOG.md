@@ -23,11 +23,6 @@ plugin and its version, and its tag is `<plugin>-vX.Y.Z`, for example
 
 ### Changed
 
-- `pharn-ci` (next release): the `pharn-ci-explain` description also covers
-  a request to run `pharn-ci check` locally and say why it fails. Asked
-  "Run pharn-ci on this branch and tell me why it fails", an agent ran the CLI
-  without loading the skill and missed that a gate that cannot measure fails
-  closed (CORE-374).
 - Repository (no plugin version change): the root `npm test` also runs the
   `src/phargus` unit tests (`src/phargus/test/*.test.mjs`). PHARN discovers its
   gates from the root `package.json`, so before this its verify and regress
@@ -55,21 +50,12 @@ plugin and its version, and its tag is `<plugin>-vX.Y.Z`, for example
 
 ### Fixed
 
-- `pharn-ci` (next release): `pharn-ci-fix` says the accept label counts only
-  when a reviewer who is not the PR author applies it, so an answer that
-  refuses to apply it names a reviewer instead of handing the author a `gh`
-  command that pharn-ci ignores (`TEST_INTEGRITY_ACCEPT_IGNORED`) (CORE-373).
 - Repository (no plugin version change): the docs say what main does. README's
   Development section runs `npm run check`, the root gates CI requires, and
   says `pharn-ci` is not verified with Codex either; SECURITY routes a pharn-ci
   defect to pharn-ci's policy; LIMITS points to CONTRIBUTING, not README, for
   skills.sh retries; `src/phargus/evals/README.md` says a client access failure
   blocks that client's remaining cases (CORE-354).
-- `pharn-ci` (next release): `pharn-ci-explain` lists the uncovered lines for
-  `DIFF_COVERAGE_BELOW_THRESHOLD` exactly as the report's
-  `diffCoverage.files[].uncoveredLines` gives them, then explains them from the
-  source, instead of regrouping them by the branches it reads and dropping one
-  (CORE-375).
 - `pharn-ci` evals (no plugin version change): three `install-*` judge graders
   no longer fail answers that follow `pharn-ci-install`.
   `install-upgrade-0-5` requires only the dependency safety change and takes
@@ -164,6 +150,40 @@ plugin and its version, and its tag is `<plugin>-vX.Y.Z`, for example
   `npx skills add pharn-dev/skills --skill '*'`, the 16
   `source-command-pharn-*` skills are installed and the CLI will not remove
   them; delete them by hand (for example with `npx skills remove`).
+
+## [pharn-ci 0.4.2] - 2026-12-07
+
+### Changed
+
+- The `pharn-ci-explain` description also covers
+  a request to run `pharn-ci check` locally and say why it fails. Asked
+  "Run pharn-ci on this branch and tell me why it fails", an agent ran the CLI
+  without loading the skill and missed that a gate that cannot measure fails
+  closed (CORE-374).
+
+### Fixed
+
+- `pharn-ci-explain`'s `references/codes.md` states the current levels of
+  three codes, as pharn-ci's `docs/output.md` and
+  `docs/checks/test-integrity.md` give them. `TEST_INTEGRITY_TI07` and
+  `TEST_INTEGRITY_TI17` block in `test-integrity: block` from pharn-ci 0.13.0
+  (`warn` in mode `warn`, like the other block signals); the entries said they
+  warn in every mode. `TEST_INTEGRITY_TEXT_TRUNCATED` is an error in mode
+  `block` for a modified test file from 0.12.0 and for every file it names from
+  0.13.0, with the 400-character line cut and the `linguist-vendored`
+  exemption, and the accept label lowers it; the entry said it is a warning the
+  accept label does not change. `pharn-ci-policy`'s `keys.md` and
+  `pharn-ci-install`'s `workflows.md` no longer call TI07 and TI17
+  warning-only from 0.13.0 (CORE-646).
+- `pharn-ci-fix` says the accept label counts only
+  when a reviewer who is not the PR author applies it, so an answer that
+  refuses to apply it names a reviewer instead of handing the author a `gh`
+  command that pharn-ci ignores (`TEST_INTEGRITY_ACCEPT_IGNORED`) (CORE-373).
+- `pharn-ci-explain` lists the uncovered lines for
+  `DIFF_COVERAGE_BELOW_THRESHOLD` exactly as the report's
+  `diffCoverage.files[].uncoveredLines` gives them, then explains them from the
+  source, instead of regrouping them by the branches it reads and dropping one
+  (CORE-375).
 
 ## [phargus 0.1.1] - 2026-11-25
 
@@ -920,6 +940,7 @@ plugin and its version, and its tag is `<plugin>-vX.Y.Z`, for example
 - CI: `claude plugin validate --strict` and markdownlint.
 
 [Unreleased]: https://github.com/pharn-dev/skills/compare/pharn-v0.5.1...HEAD
+[pharn-ci 0.4.2]: https://github.com/pharn-dev/skills/compare/pharn-ci-v0.4.1...pharn-ci-v0.4.2
 [phargus 0.1.1]: https://github.com/pharn-dev/skills/compare/phargus-v0.1.0...phargus-v0.1.1
 [pharn 0.5.1]: https://github.com/pharn-dev/skills/compare/pharn-v0.5.0...pharn-v0.5.1
 [pharn-ci 0.4.1]: https://github.com/pharn-dev/skills/compare/pharn-ci-v0.4.0...pharn-ci-v0.4.1

@@ -91,7 +91,7 @@ Feeds the test-integrity signals TI01 to TI17 (the gate, no P rule).
 | Key | Meaning |
 | --- | ------- |
 | `test_integrity.mode` | `block`, `warn` or `off`. The policy can raise the mode above the workflow input and the config (`block > warn > off`). |
-| `test_integrity.signals` | A severity (`block`, `warn`, `info` or `off`) per signal id `TI01` to `TI17`; any other key, `TI18` included, is an error. `TI17` (an assertion that always passes, `warn` by default) is from 0.11.0: an older release rejects the key. `TI15` still validates in 0.12.0 but changes nothing, since 0.12.0 emits no TI15. |
+| `test_integrity.signals` | A severity (`block`, `warn`, `info` or `off`) per signal id `TI01` to `TI17`; any other key, `TI18` included, is an error. `TI17` (an assertion that always passes) is from 0.11.0: an older release rejects the key. TI07 and TI17 are `warn` by default up to 0.12.x and `block` by default from 0.13.0 (`warn` in mode `warn`); a policy that sets either to `warn` brings the old level back. `TI15` still validates in 0.12.0 but changes nothing, since 0.12.0 emits no TI15. |
 | `test_integrity.accept_label` | The label that signs off test-integrity blocks. Only an app policy may set it; a `file:` policy may not, and `.pharn/ci.yml` never. |
 
 ### `flaky`
