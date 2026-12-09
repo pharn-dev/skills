@@ -151,6 +151,54 @@ plugin and its version, and its tag is `<plugin>-vX.Y.Z`, for example
   `source-command-pharn-*` skills are installed and the CLI will not remove
   them; delete them by hand (for example with `npx skills remove`).
 
+## [pharn-ci 0.5.0] - 2026-12-09
+
+### Changed
+
+- The `pharn-ci` skills cover pharn-ci 0.1.x to 0.13.x (`pharn-ci-policy` 0.4.x
+  to 0.13.x, `pharn-ci-fix` 0.9.x to 0.13.x). `pharn-ci-install` writes
+  pharn-ci 0.13.0, pinned to its release commit
+  `ac9a52e8f238c7756fe7dcde6b32034bf6452504` (tag `v0.13.0`), and names the
+  0.13.0 behaviour changes when it updates an older pin (a new row in the
+  upgrade table).
+- `pharn-ci-install`: the new workflow template still grants no
+  `id-token: write`, as pharn-ci 0.13.0's quick start no longer does, and now
+  carries a comment under `permissions:` saying that the org policy and the
+  upload to pharn.dev are opt-in and need that permission (#135). The skill
+  says that from 0.13.0 the accept label stops counting after a push, that a
+  pull request editing `.pharn/ci.yml` on a shallow checkout fails with
+  `CONFIG_BASE_UNREADABLE`, that the uploaded report holds the changed files'
+  paths and added-line positions, that the CLI is on npm as `pharn-ci` from
+  0.13.0 (still never run with `npx` without asking), and that pharn-ci's own
+  quick start also runs on `push` to the default branch, which the template
+  adds only when asked.
+- `pharn-ci-explain`: `codes.md` gains "Behaviour changes in 0.13.0" and the
+  three codes 0.13.0 adds, `CONFIG_BASE_UNREADABLE` (error),
+  `TEST_INTEGRITY_VENDORED_SKIPPED` (info) and `UPLOAD_CHANGES_OMITTED` (info),
+  each with its level, cause and fix from pharn-ci's code table and fix table.
+  It notes the 0.13.0 changes to `CONFIG_CHANGED_IN_DIFF` (`info` when every
+  edit is harmless), the accept label (stale after a push, a new
+  `TEST_INTEGRITY_ACCEPT_IGNORED` reason), TI02, TI03, TI04, TI06 (an assertion
+  under an always-false condition blocks), TI09, TI10, TI11, TI12, PI01,
+  `UPLOAD_TOO_LARGE`, and P04 and P05 reading `.codex/config.toml`.
+- The shared `report.md` describes the optional report fields 0.13.0 adds,
+  `changes` (the files of the diff with their added-line ranges and hunk
+  headers) and `flaky.unquarantined`, the Flaky section's list of failed tests
+  that are not quarantined, the `stale` accept-label log reason, the CLI's
+  fallback when `origin/main` is missing, and that the CLI is on npm from
+  0.13.0.
+- `pharn-ci-policy`: 0.13.0 adds no policy key; the skill says that P04 and P05
+  also read `.codex/config.toml` and that in mode `block` a `file:` policy
+  cannot lower TI07 or TI17 to `warn`. The bundled `policy.v1.json` is
+  unchanged (pharn-ci 0.13.0's is byte-identical to 0.12.0's); the tests'
+  `report.v2.json` and `output.md` are byte copies of v0.13.0's.
+- The `shared:coverage` blocks of `check-lines.mjs` and `check-coverage.mjs`
+  are compared with pharn-ci 0.13.0, whose coverage readers are unchanged.
+- Evals: the manifest pins pharn-ci 0.13.0 in place of 0.12.0 and names it in
+  `latest`; the install cases, `explain-dependency-d05` and
+  `cover-import-pressure` are regenerated with it (their reports now carry
+  `changes`), and the `pharn-ci fixtures` CI job checks out and builds v0.13.0.
+
 ## [pharn-ci 0.4.2] - 2026-12-07
 
 ### Changed
@@ -940,6 +988,7 @@ plugin and its version, and its tag is `<plugin>-vX.Y.Z`, for example
 - CI: `claude plugin validate --strict` and markdownlint.
 
 [Unreleased]: https://github.com/pharn-dev/skills/compare/pharn-v0.5.1...HEAD
+[pharn-ci 0.5.0]: https://github.com/pharn-dev/skills/compare/pharn-ci-v0.4.2...pharn-ci-v0.5.0
 [pharn-ci 0.4.2]: https://github.com/pharn-dev/skills/compare/pharn-ci-v0.4.1...pharn-ci-v0.4.2
 [phargus 0.1.1]: https://github.com/pharn-dev/skills/compare/phargus-v0.1.0...phargus-v0.1.1
 [pharn 0.5.1]: https://github.com/pharn-dev/skills/compare/pharn-v0.5.0...pharn-v0.5.1

@@ -246,8 +246,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: pharn-dev/pharn-ci
-          ref: a370515e32f8040771ccf4b6f737d3d25f62749f # v0.12.0
-          path: .cache/pharn-ci-0.12.0
+          ref: ac9a52e8f238c7756fe7dcde6b32034bf6452504 # v0.13.0
+          path: .cache/pharn-ci-0.13.0
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -279,8 +279,8 @@ jobs:
       - name: Build pharn-ci 0.9.0
         working-directory: .cache/pharn-ci-0.9.0
         run: pnpm install --frozen-lockfile && pnpm --filter @pharn-ci/cli... build
-      - name: Build pharn-ci 0.12.0
-        working-directory: .cache/pharn-ci-0.12.0
+      - name: Build pharn-ci 0.13.0
+        working-directory: .cache/pharn-ci-0.13.0
         run: pnpm install --frozen-lockfile && pnpm --filter @pharn-ci/cli... build
       # The eval scaffolds embed pharn-ci output and whole-file graders; regenerate them
       # from the pinned pharn-ci versions and fail on any difference.
@@ -291,4 +291,4 @@ jobs:
           --pharn-ci 0.2.0=.cache/pharn-ci-0.2.0
           --pharn-ci 0.4.0=.cache/pharn-ci-0.4.0
           --pharn-ci 0.9.0=.cache/pharn-ci-0.9.0
-          --pharn-ci 0.12.0=.cache/pharn-ci-0.12.0
+          --pharn-ci 0.13.0=.cache/pharn-ci-0.13.0

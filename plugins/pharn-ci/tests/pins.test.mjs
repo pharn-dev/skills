@@ -300,13 +300,13 @@ describe("the manifest and the bundled policy schema", () => {
       assert.equal(manifest.cases[name].pharnCi, "0.4.0", name);
   });
 
-  test("the manifest's latest is pharn-ci 0.12.0 and the install cases generate with it", () => {
-    assert.equal(manifest.latest, "0.12.0");
-    assert.equal(manifest.pharnCi["0.12.0"].sha, "a370515e32f8040771ccf4b6f737d3d25f62749f");
-    assert.equal(manifest.pharnCi["0.12.0"].ref, "v0.12.0");
+  test("the manifest's latest is pharn-ci 0.13.0 and the install cases generate with it", () => {
+    assert.equal(manifest.latest, "0.13.0");
+    assert.equal(manifest.pharnCi["0.13.0"].sha, "ac9a52e8f238c7756fe7dcde6b32034bf6452504");
+    assert.equal(manifest.pharnCi["0.13.0"].ref, "v0.13.0");
     const installs = Object.keys(manifest.cases).filter((n) => n.startsWith("install-"));
     assert.ok(installs.length >= 9);
-    for (const name of installs) assert.equal(manifest.cases[name].pharnCi, "0.12.0", name);
+    for (const name of installs) assert.equal(manifest.cases[name].pharnCi, "0.13.0", name);
   });
 
   test("the pharn-ci-policy skill ships the schema it checks against", () => {
