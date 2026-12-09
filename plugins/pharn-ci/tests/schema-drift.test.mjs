@@ -12,19 +12,19 @@ import { missingCodes, missingKeys, policyKeyPaths, reportCodes } from "./lib/sc
 const PLUGIN = fileURLToPath(new URL("../", import.meta.url));
 const read = (rel) => readFileSync(PLUGIN + rel, "utf8");
 
-// Byte copies of pharn-ci v0.12.0's schema/report.v2.json, schema/policy.v1.json and docs/output.md (the code table
+// Byte copies of pharn-ci v0.13.0's schema/report.v2.json, schema/policy.v1.json and docs/output.md (the code table
 // the report schema's code description points to).
 const REPORT_SCHEMA = "tests/fixtures/report.v2.json";
 const POLICY_SCHEMA = "skills/pharn-ci-policy/scripts/policy.v1.json";
 const CODE_TABLE = "tests/fixtures/output.md";
 const PINS = {
-  [REPORT_SCHEMA]: "28cccae3b984e0bd089392e5a422353c3f61ca4aa647eed731f33141ebaed685",
+  [REPORT_SCHEMA]: "421ca6968f944bf2a7c6bf1c1ae3dd442f9bc6941b03c627846374853d7a0e50",
   [POLICY_SCHEMA]: "a9272db9565d6c950322f8e0738200d28db308ac7b8fa890a84fa9707c021cd2",
-  [CODE_TABLE]: "e9ab922ee64f0c5a168c47af0f9ad5ef308ebb242a3f002e28e373c7b4448f5a",
+  [CODE_TABLE]: "3388728c57b73f9d82d98df0f0d9d0f2c01e78c39c451a0d4de11113d4d7250b",
 };
 
-describe("pharn-ci skills against pharn-ci v0.12.0's schemas", () => {
-  test("the schema and code table copies are pharn-ci v0.12.0's", () => {
+describe("pharn-ci skills against pharn-ci v0.13.0's schemas", () => {
+  test("the schema and code table copies are pharn-ci v0.13.0's", () => {
     for (const [rel, sha] of Object.entries(PINS)) {
       const digest = createHash("sha256")
         .update(readFileSync(PLUGIN + rel))

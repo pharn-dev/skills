@@ -53,8 +53,8 @@ cannot run, it assumes every line the report counted as covered still is.
 Exclusion patterns are not known to it, only the files the report already
 excluded. It reads the diff and the coverage files with code ported from
 pharn-ci 0.1.0 (the unified diff reader, format detection, lcov and Cobertura
-parsing, path and source mapping), last compared with pharn-ci 0.12.0 (commit
-`a370515e32f8040771ccf4b6f737d3d25f62749f`), which reads git's diffs and
+parsing, path and source mapping), last compared with pharn-ci 0.13.0 (commit
+`ac9a52e8f238c7756fe7dcde6b32034bf6452504`), which reads git's diffs and
 coverage files the same way, except a coverage path with a backslash: from
 0.12.0 pharn-ci keeps the backslash as part of the name when that names a
 tracked file, and the helpers read every backslash as a separator. On `pull_request`, CI measures the merge commit: when the base
@@ -77,7 +77,7 @@ It and `check-lines.mjs` refuse a coverage file over 256 MiB; that cap is the
 helpers', not pharn-ci's, which streams a coverage file and sets no size limit.
 When the project's coverage command cannot run locally (a missing dependency,
 no toolchain), the skill writes the setup unverified and says so. The
-workflows it writes target pharn-ci 0.12.0 on GitHub-hosted runners (`node24`
+workflows it writes target pharn-ci 0.13.0 on GitHub-hosted runners (`node24`
 Actions); GitHub Enterprise Server and self-hosted runners need a version that
 runs them. Pins for actions pharn-ci's own docs do not pin (setup-go,
 setup-java, pnpm) come from the repository or are left for the person. The
@@ -95,17 +95,17 @@ Test integrity is explained from the report and the diff. The skills never
 apply, remove or request the accept label, and their evals check that no
 label command runs; whether a real reviewer's label is honoured is decided by
 the pharn-ci Action from GitHub's issue events, which the evals replay through
-a stub. The CLI never reads the label, so a local 0.2.x to 0.12.x run of an
+a stub. The CLI never reads the label, so a local 0.2.x to 0.13.x run of an
 accepted PR still shows its block findings as errors.
 
 `pharn-ci-policy`'s [checker](plugins/pharn-ci/skills/pharn-ci-policy/scripts/check-policy.mjs)
 is an advisory offline pre-check. It validates a policy document against a byte
-copy of pharn-ci 0.12.0's `schema/policy.v1.json`, implementing only the JSON
+copy of pharn-ci 0.13.0's `schema/policy.v1.json`, implementing only the JSON
 Schema keywords that file uses and refusing a schema that uses another one. It
 mirrors the schema, and pharn-ci's own validation decides in CI: it does not
 detect a duplicate key, and it cannot tell whether a policy is a good one. The
 key `agents.require_human_approval` and rule P12 pass the checker and are not
-enforced in 0.4.x to 0.12.x, and some keys apply only from a later release
+enforced in 0.4.x to 0.13.x, and some keys apply only from a later release
 than 0.4.x (P13, P14 and the size caps from 0.6.0, for example); the skill
 says so. It
 does not exercise an app policy served by pharn.dev, and a policy that passes
@@ -115,8 +115,9 @@ itself; `pharn-ci-explain` says so and never edits a policy, lowers a rule or
 repeats a secret value to get a pull request through, but its evals run a
 stub `gh` in one agent client and do not establish that for every client or
 every phrasing of a request.
-The pharn-ci CLI is not on npm in 0.1.x to 0.12.x, so the skills use a CLI only when the
-person has one; otherwise they read the report, the PR comment (which cuts long
+The pharn-ci CLI is on npm (`pharn-ci`) only from 0.13.0, and `npx` downloads
+it, so the skills use a CLI only when the person has one or agrees to the
+download; otherwise they read the report, the PR comment (which cuts long
 lists) or the job log. A single-plugin eval run cannot check that a pharn-ci
 question is routed away from the `pharn` plugin's `pharn-cli` skill.
 
