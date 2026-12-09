@@ -365,7 +365,8 @@ coverage is never affected. For it to work:
       types: [opened, synchronize, reopened, labeled, unlabeled]
   ```
 
-  Otherwise someone pushes or re-runs the check after labeling.
+  Otherwise someone re-runs the check after labeling (from 0.13.0 a push
+  after the label makes it stale, so a push no longer does).
 - The token reads the PR and its issue events: `pull-requests: read` or
   `issues: read`. The templates' `pull-requests: write` includes it, and the
   fork template's first workflow has `pull-requests: read`.

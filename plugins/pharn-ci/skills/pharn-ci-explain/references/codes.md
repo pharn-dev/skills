@@ -447,8 +447,12 @@ and org policy, and the accept label does not lower it.
 - Look at: the workflow's `actions/checkout` step (`fetch-depth`), and what
   the config path is at the merge base.
 - Fix (`none`): check out the full history with `fetch-depth: 0` on
-  `actions/checkout`. A merge-base copy that is not such a file fails every
-  change to the config until a change that makes it one is merged.
+  `actions/checkout`. A merge-base copy that is a symbolic link or otherwise
+  not such a file cannot be fixed by the checkout: every change to the
+  config fails, the change that replaces it with a regular file included,
+  until such a change is merged past the failing check. Only a person who may
+  merge past a required check (a repository admin, for example) can do that;
+  say so, and never weaken the check or its rules to get the change through.
 - Before 0.13.0 the run went on with no config, and only `CONFIG_CHANGED_IN_DIFF`
   said so (from 0.12.0 an error under a threshold or in `block`, else a
   warning).
@@ -549,7 +553,8 @@ other message are unaffected: a PR below its threshold still fails.
   never read it.
 - It counts on a run that starts after it is applied. Unless the workflow's
   `pull_request` trigger lists `labeled` (and `unlabeled`), someone has to
-  push or re-run the check.
+  re-run the check (before 0.13.0 a push also did; from 0.13.0 a push after
+  the label makes it stale, so re-run the check instead).
 - Before 0.13.0 it is tied to the PR, not a commit: a later push keeps it,
   and removing the label has new commits judged again. From 0.13.0 it counts
   only for the commits it was applied to: a run started by a push counts it
@@ -970,7 +975,7 @@ stand. The text gives the reason (the log says `accept label ignored:
 | not applied by a user account | A bot or an app applied it last (including a person acting through an app's token). |
 | no labeling event for it was found | The PR carries the label but its events show no `labeled` event for it. |
 | could not be read | The PR or its events could not be read (token permission, or over 1,000 events). The workflow needs `pull-requests: read` or `issues: read`. |
-| commits were pushed after the label was applied | 0.13.0: the label was applied before the push that started this run, or a force push came after it, so it is stale. The Action removes it (the log says `accept label removed: stale`; a read-only token, as on a fork pull request, leaves it in place). A reviewer who is not the PR author applies it again for the new commits. |
+| commits were pushed after the label was applied | 0.13.0: the label was applied before the push that started this run, or a force push came after it, so it is stale. The Action removes it (the log says `accept label removed: stale`; a read-only token, as on a fork pull request, leaves it in place). A reviewer who is not the PR author applies it again for the new commits; when the label is still attached, they remove it first, since applying an attached label records no new event. A stale label left in place is honoured again by a later run that no push started (a re-run), so remove it until the new commits are reviewed. |
 
 Fix: a reviewer who is not the PR author applies the label, then the check
 runs again.
