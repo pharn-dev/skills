@@ -1,6 +1,5 @@
 reviews:
   path_filters:
     - "!src/phargus/**"
-    - "!pharn/**"
     - "!assets/**"
     - "!.pharn/**"
