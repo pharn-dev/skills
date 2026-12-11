@@ -12,8 +12,6 @@
     // Other Claude Code sessions' worktrees and Codex's import of .claude (.agents/skills, gitignored): never this repo's markdown.
     ".claude/worktrees",
     ".agents/skills",
-    // Installed and updated by the PHARN CLI (pharn.records.json); not edited by hand.
-    "pharn",
     // Byte copies of pharn-ci's files, pinned by sha256 in the tests.
     "plugins/pharn-ci/tests/fixtures/**",
     "**/node_modules/**",

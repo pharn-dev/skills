@@ -8,10 +8,6 @@ src/*/dist/
 src/*/evals/results/
 coverage/
 .cache/
-# PHARN's own run state (stage logs, markers, scopes); never committed
-pharn/.run/
-# PHARN run state and update backups (added by pharn)
-pharn/.backup/
-# Codex's import of the Claude Code setup (skills from .claude/commands, hooks); generated per machine, never committed
+# Codex's import of the Claude Code setup; generated per machine, never committed
 .agents/skills/
 .codex/
