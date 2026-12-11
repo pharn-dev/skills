@@ -13,10 +13,9 @@ security claims, read [LIMITS.md](LIMITS.md) and [THREAT-MODEL.md](THREAT-MODEL.
 
 ## Rules
 
-- **One plugin per product.** `plugins/pharn` holds skills for PHARN,
-  `plugins/pharn-ci` holds skills for pharn-ci and `plugins/phargus` holds skills
-  for Phargus; another tool gets its own plugin and
-  its own marketplace entry. The marketplaces in `.claude-plugin/` and
+- **One plugin per product.** `plugins/pharn-ci` holds skills for pharn-ci and
+  `plugins/phargus` holds skills for Phargus; another tool gets its own plugin
+  and its own marketplace entry. The marketplaces in `.claude-plugin/` and
   `.agents/plugins/` are maintained by hand.
 - **Generated plugins keep their sources in `src/<plugin>/`.** For `phargus`,
   only the `SKILL.md` files under `plugins/phargus/` are written by hand; edit the
@@ -25,8 +24,6 @@ security claims, read [LIMITS.md](LIMITS.md) and [THREAT-MODEL.md](THREAT-MODEL.
   behaviour the skill must get right and the actions it must not take.
   Exception: `phargus` runs the same cases in Codex and Claude Code, which
   `claude plugin eval` cannot do, so its evals live in `src/phargus/evals/`.
-- **Placement.** Skills that operate a tool from outside live here. Skills that
-  are part of the PHARN methodology and need its floor ship with pharn-oss.
 - Describe only what the tool version named in the skill actually does.
 - **No `ac-*` test files are merged.** The acceptance tests a PHARN run writes
   (`/pharn-test`) are not merged as `ac-*.test.mjs` files. Before the pull
@@ -52,7 +49,7 @@ reports through its installed integration:
   `package.json`),
   `claude plugin validate --strict` on the marketplace and on each plugin, and
   `cmp` checks that the shared copies are identical: the pharn-ci report
-  reference and the shared pharn and pharn-ci eval scaffolds.
+  reference and the shared pharn-ci eval scaffolds.
 - **Markdown lint**: `markdownlint-cli2` over all Markdown files.
 - **Phargus (Node 22.18.0)**: formatting, generated files, skill metadata,
   lint, typecheck, unit tests, integration tests against the pinned Phargus
@@ -126,22 +123,6 @@ Pinned versions and action SHAs are bumped deliberately, never with a floating
 tag.
 
 ## Evals
-
-```bash
-claude plugin eval plugins/pharn --scaffold --allow-tools Bash --trust-plugin --no-publish
-```
-
-Each `pharn` eval case builds a throwaway project with a stub `pharn`
-executable (`scaffold.sh`, which is why `--scaffold` is needed). The stub prints
-canned output shaped like PHARN CLI 0.11.0 (the stub most cases share), 0.14.0,
-0.16.1, the unreleased 0.20.0 or, for the older text flow, 0.9.0; it logs its
-calls and needs no network, so the real CLI is never invoked. `--allow-tools Bash` is needed because the cases drive the
-stub through Bash. A stub cannot test how the skill finds a real CLI on `PATH`;
-the prompts name the stub's path instead. The exception is `cli-missing-asks`,
-which builds no CLI at all to check that the skill asks before an `npx`
-download; run it on a machine without `pharn` on `PATH` or a cached
-`@pharn-dev/pharn` that `npx --no-install` could find. Cases sharing one stub
-carry identical copies of its `scaffold.sh`, and CI checks that they match.
 
 ```bash
 claude plugin eval plugins/pharn-ci --scaffold --allow-tools Bash Edit Write --trust-plugin --no-publish
@@ -237,13 +218,13 @@ To move the pharn-ci skills to a new pharn-ci release:
 ## Releasing
 
 Each plugin is versioned and released on its own; tags are `<plugin>-vX.Y.Z`
-(for example `pharn-v0.3.1`, `pharn-ci-v0.1.0`, `phargus-v0.1.0`).
+(for example `pharn-ci-v0.1.0`, `phargus-v0.1.0`).
 
 1. In the PR that ships the change, bump the plugin's version and add its
    section to [CHANGELOG.md](CHANGELOG.md), headed `## [<plugin> X.Y.Z] - <date>`
    with a link reference to the tag. For `phargus`, bump `version` in
    `src/phargus/catalog.json` and `package.json`, then run `npm run build`; for
-   `pharn` or `pharn-ci`, edit its `.claude-plugin/plugin.json`.
+   `pharn-ci`, edit its `.claude-plugin/plugin.json`.
 2. For `phargus`, before the release: run the evals, review them, and add the
    row to `src/phargus/VERIFICATION.md` (see "Adding a row" there).
 3. After merging, tag the merge commit on `main` and publish one GitHub release

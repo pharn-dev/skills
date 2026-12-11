@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Describe a concrete use case for this repository's tool-operating skills. PHARN methodology capabilities live in [pharn-oss](https://github.com/pharn-dev/pharn-oss).
+        Describe a concrete use case for this repository's tool-operating skills.
         Keep credentials and private diagnostic data out of the proposal.
   - type: textarea
     id: problem

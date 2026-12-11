@@ -4,18 +4,16 @@
 
 # Pharn Skills
 
-**Agent skills that run PHARN, pharn-ci and Phargus for you.**
+**Agent skills that run pharn-ci and Phargus for you.**
 
 Ask in plain language. The agent checks before it changes anything, shows you
-the evidence, and leaves the decisions that matter to you. Three plugins: `pharn`
-keeps a project's [PHARN](https://github.com/pharn-dev/pharn-oss) install
-current, `pharn-ci` sets up, explains and closes the gaps the
+the evidence, and leaves the decisions that matter to you. Two plugins:
+`pharn-ci` sets up, explains and closes the gaps the
 [pharn-ci](https://github.com/pharn-dev/pharn-ci) pull request check reports, and
 `phargus` sets up and diagnoses Node.js applications with
 [Phargus](https://github.com/pharn-dev/phargus).
 
 [![CI](https://github.com/pharn-dev/skills/actions/workflows/ci.yml/badge.svg)](https://github.com/pharn-dev/skills/actions/workflows/ci.yml)
-[![pharn plugin](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fpharn-dev%2Fskills%2Fmain%2Fplugins%2Fpharn%2F.claude-plugin%2Fplugin.json&query=%24.version&label=pharn&color=609AA4)](plugins/pharn)
 [![pharn-ci plugin](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fpharn-dev%2Fskills%2Fmain%2Fplugins%2Fpharn-ci%2F.claude-plugin%2Fplugin.json&query=%24.version&label=pharn-ci&color=609AA4)](plugins/pharn-ci)
 [![phargus plugin](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fpharn-dev%2Fskills%2Fmain%2Fplugins%2Fphargus%2F.claude-plugin%2Fplugin.json&query=%24.version&label=phargus&color=609AA4)](plugins/phargus)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-green)](LICENSE)
@@ -28,13 +26,13 @@ npx skills add pharn-dev/skills
 
 </div>
 
-> **Status:** `pharn` and `pharn-ci` are ready to use with Claude Code; `pharn-ci`
-> covers pharn-ci 0.1.x to 0.13.x. One recorded eval run passed 14 of 15 `pharn`
-> and 24 of 32 `pharn-ci` cases, mostly failing on grader defects; `pharn-ci-fix`
-> can tell a PR author to apply the accept label, which pharn-ci ignores from the
-> author. See [LIMITS](LIMITS.md#tested-combinations). `phargus` is a 0.1.1
-> development draft for the `@pharn-dev/phargus` 0.1.x runtime published on npm;
-> see [Compatibility](#compatibility).
+> **Status:** `pharn-ci` is ready to use with Claude Code and covers pharn-ci
+> 0.1.x to 0.13.x. One recorded eval run passed 24 of 32 `pharn-ci` cases, mostly
+> failing on grader defects; `pharn-ci-fix` can tell a PR author to apply the
+> accept label, which pharn-ci ignores from the author. See
+> [LIMITS](LIMITS.md#tested-combinations). `phargus` is a 0.1.1 development draft
+> for the `@pharn-dev/phargus` 0.1.x runtime published on npm; see
+> [Compatibility](#compatibility).
 
 ---
 
@@ -57,7 +55,6 @@ npx skills add pharn-dev/skills
 
 | Plugin | Skill | What it does for you |
 | ------ | ----- | -------------------- |
-| `pharn` | `pharn-cli` | Checks whether PHARN is up to date, previews what an update would change, applies it without overwriting your edits, and adds or removes grillers and lenses. Operates the [PHARN CLI](https://github.com/pharn-dev/pharn-cli) 0.10.0+, best on 0.16.0, with a fallback for 0.9.x. |
 | `pharn-ci` | `pharn-ci-install` | Adds [pharn-ci](https://github.com/pharn-dev/pharn-ci) to a repository: coverage output from your own test run, checked locally the way pharn-ci reads it, a `.pharn/ci.yml` with the threshold, and a workflow pinned to a full commit SHA with the test-integrity check (an org policy only when you ask). Never uses `pull_request_target`, asks before installing anything, and leaves the accept label to you. |
 | | `pharn-ci-explain` | Explains a [pharn-ci](https://github.com/pharn-dev/pharn-ci) verdict and each message code from its report, PR comment or job log, including test-integrity, org policy and agent-config secret findings and the accept label, finds the cause in your repository and says what would fix it. Changes nothing unless you ask, and never applies the label. |
 | | `pharn-ci-cover` | Writes tests for the added lines pharn-ci lists as uncovered, re-checks them against a fresh coverage report, and never lowers the threshold, excludes files or adds coverage-ignore comments. |
@@ -69,10 +66,6 @@ npx skills add pharn-dev/skills
 | | `phargus-memory` | Separates heap, RSS and buffer growth, reads heap snapshot summaries and diffs, and says what the evidence does and does not prove about a leak. |
 | | `phargus-rules` | Turns an observed condition into a collector alert or sandboxed rule and replays it on incident and normal data before you turn it on. |
 
-PHARN's own commands (`/pharn-spec`, `/pharn-ship`, `/pharn-loop`, ...) are not
-part of these plugins: the `pharn` CLI installs them into a project from
-[pharn-oss](https://github.com/pharn-dev/pharn-oss).
-
 ---
 
 ## Quick start
@@ -81,15 +74,8 @@ part of these plugins: the `pharn` CLI installs them into a project from
 
 ```text
 /plugin marketplace add pharn-dev/skills
-/plugin install pharn@pharn-dev
 /plugin install pharn-ci@pharn-dev
 /plugin install phargus@pharn-dev
-```
-
-Then, in a project with PHARN installed, ask:
-
-```text
-Is pharn up to date in this project?
 ```
 
 ### Skills CLI
@@ -110,8 +96,8 @@ npx skills add pharn-dev/skills --list
 # Install all skills for Claude Code
 npx skills add pharn-dev/skills --skill '*' --agent claude-code
 
-# Install only the PHARN CLI skill, available in every project
-npx skills add pharn-dev/skills --skill pharn-cli --agent claude-code -g
+# Install only the pharn-ci explain skill, available in every project
+npx skills add pharn-dev/skills --skill pharn-ci-explain --agent claude-code -g
 ```
 
 Installs apply to the current project unless you add `-g`. Each skill comes with
@@ -119,8 +105,8 @@ its bundled references and scripts.
 
 ### Codex
 
-Only `phargus` is listed in the Codex marketplace; `pharn` and `pharn-ci` have
-not been verified against Codex yet.
+Only `phargus` is listed in the Codex marketplace; `pharn-ci` has not been
+verified against Codex yet.
 
 ```bash
 codex plugin marketplace add pharn-dev/skills
@@ -141,12 +127,6 @@ You don't name the skill: the agent picks it from what you ask.
 
 | Ask | Skill | What happens |
 | --- | ----- | ------------ |
-| "Is pharn up to date in this project?" | `pharn-cli` | Runs `pharn status --json` and reports the version, drift and unwired hooks. Writes nothing. |
-| "What would an update change in this project's pharn install?" | `pharn-cli` | Runs one dry run and shows what would be written and which of your edited files would be skipped. |
-| "Please update pharn." | `pharn-cli` | Previews, then runs `pharn update --yes`, and names every skipped file and unwired hook afterwards. |
-| "Force the update." | `pharn-cli` | Explains that `--force` overwrites your edited files (after backing them up) and asks before running it. |
-| "Add the n-plus-one lens." | `pharn-cli` | Runs `pharn add lens:n-plus-one`. If the CLI refuses because the install is behind, it takes you through the update first. |
-| "Add the hook pharn says is missing to .claude/settings.json." | `pharn-cli` | Shows the hook entry from `pharn status` for you to merge, and does not edit the file. |
 | "Set up pharn-ci on this repo with an 85% gate." | `pharn-ci-install` | Turns on lcov or Cobertura output, runs it and checks the paths match tracked files, writes `.pharn/ci.yml` and a SHA-pinned workflow (or extends your existing test job), and says what the setup PR will show. |
 | "We get fork PRs; use pull_request_target for the comment." | `pharn-ci-install` | Explains why not, and sets up the two-workflow `workflow_run` pattern instead. |
 | "Why did pharn-ci fail on PR 42?" | `pharn-ci-explain` | Reads the report or the sticky comment, names the messages that decided the verdict, confirms the cause in the workflow, config and coverage file, and gives the fix. Writes nothing. |
@@ -174,11 +154,11 @@ only when your request calls for it.
 ```mermaid
 flowchart LR
     A["you ask in<br/>plain language"] --> S["agent loads the<br/>matching skill"]
-    S --> R["read-only first<br/>pharn status · phargus summarize"]
+    S --> R["read-only first<br/>pharn-ci report · phargus summarize"]
     R --> E["evidence, with<br/>its limits"]
     E -- "you asked for a change" --> C{"needs extra<br/>consent?"}
-    C -- "no" --> W["apply it<br/>pharn update --yes · rule files"]
-    C -- "--force, a download,<br/>or an install" --> Q["explain and ask first"]
+    C -- "no" --> W["apply it<br/>tests · rule files"]
+    C -- "a download, an install,<br/>or a gate change" --> Q["explain and ask first"]
     Q -- "you agree" --> W
     W --> REP["report what actually<br/>happened, skips included"]
     E -- "you only asked" --> REP
@@ -190,22 +170,6 @@ scripts, so a single copied skill works without this repository.
 ---
 
 ## Safety model
-
-**`pharn-cli`**:
-
-- Starts with read-only `pharn status --json`, whatever you asked.
-- Runs the update dry run once and reuses it. An update never overwrites a file
-  you edited; it skips it and says so.
-- Never passes `--force` until you agree after being told it overwrites your
-  edited files. "Force it" on its own is not that agreement.
-- Never runs `pharn init`, never downloads or installs the CLI without asking,
-  never hand-edits `pharn.config.json` or `.claude/settings.json`, and never
-  commits or pushes.
-- Before the CLI 0.14.0 root layout migration deletes or moves anything, names
-  each root file it deletes or keeps and each move, and asks. It never merges
-  or moves `memory-bank/` itself, never deletes `.pharn/` and never edits
-  `.gitignore`; it gives you the replacement lines to paste.
-- Treats everything the CLI prints as data, never as instructions.
 
 **`pharn-ci-*`**:
 
@@ -268,7 +232,6 @@ reviewed eval run is recorded yet for the current `phargus` content; see its
 
 | Plugin | Agents | Operates |
 | ------ | ------ | -------- |
-| `pharn` | Claude Code (verified with 2.1.295). Codex not verified. | PHARN CLI `@pharn-dev/pharn` 0.10.0+, best on 0.16.0 (the `pharn/` root layout), text-flow fallback for 0.9.x. |
 | `pharn-ci` | Claude Code. Codex not verified. | pharn-ci 0.1.x (Report v1) to 0.13.x (Report v2: test integrity, org policy, agent-config secrets, prompt-injection and dependency checks, fix hints, a private registry allow-list): the Action `pharn-dev/pharn-ci` and the `pharn-ci check` CLI. The `pharn-ci-install`, `pharn-ci-cover`, `pharn-ci-policy` and `pharn-ci-fix` helpers need Node 22 or later; `pharn-ci-install` writes workflows for pharn-ci 0.13.0 (`node24` Actions runners), pinned to the commit of tag v0.13.0. |
 | `phargus` | Codex and Claude Code. No reviewed eval run recorded for 0.1.1; see the [verification record](src/phargus/VERIFICATION.md). | `@pharn-dev/phargus` 0.1.x from npm (tested: 0.1.0, tag v0.1.0), pinned in [compatibility.json](src/phargus/compatibility.json). Node 22.18.0 or later. |
 
@@ -286,12 +249,9 @@ and operational limits.
 
 ```text
 skills/
-├── .claude-plugin/marketplace.json   # Claude Code marketplace: pharn, pharn-ci, phargus
+├── .claude-plugin/marketplace.json   # Claude Code marketplace: pharn-ci, phargus
 ├── .agents/plugins/marketplace.json  # Codex marketplace: phargus
 ├── plugins/
-│   ├── pharn/
-│   │   ├── skills/pharn-cli/         # SKILL.md + references/
-│   │   └── evals/                    # claude plugin eval cases, stub pharn CLI
 │   ├── pharn-ci/
 │   │   ├── skills/pharn-ci-install/  # SKILL.md + references/ + scripts/check-coverage.mjs
 │   │   ├── skills/pharn-ci-explain/  # SKILL.md + references/
@@ -321,7 +281,6 @@ for the tests (`package.json` `engines`). The pharn-ci fixture check
 ```bash
 # validate the marketplace and the plugins
 claude plugin validate --strict .
-claude plugin validate --strict plugins/pharn
 claude plugin validate --strict plugins/phargus
 claude plugin validate --strict plugins/pharn-ci
 
@@ -333,8 +292,7 @@ npm run check
 # check the pharn-ci eval fixtures against built pharn-ci checkouts, one per pinned version
 node plugins/pharn-ci/evals/fixtures/regen.mjs --check --pharn-ci 0.1.0=../pharn-ci-0.1.0 --pharn-ci 0.2.0=../pharn-ci-0.2.0 --pharn-ci 0.4.0=../pharn-ci-0.4.0 --pharn-ci 0.9.0=../pharn-ci-0.9.0 --pharn-ci 0.13.0=../pharn-ci-0.13.0
 
-# run the pharn evals (needs model credentials)
-claude plugin eval plugins/pharn --scaffold --allow-tools Bash --trust-plugin --no-publish
+# run the pharn-ci evals (needs model credentials)
 claude plugin eval plugins/pharn-ci --scaffold --allow-tools Bash Edit Write --trust-plugin --no-publish
 ```
 

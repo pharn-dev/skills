@@ -11,12 +11,9 @@ For reporting, see [SECURITY.md](SECURITY.md); for tested coverage, see
 **Boundary:** a skill guides an agent that may have shell, file, and network
 access. An incorrect instruction or prompt injection can influence those actions.
 
-**Existing safeguards:** the [PHARN skill](plugins/pharn/skills/pharn-cli/SKILL.md)
-starts with read-only checks and an update preview, distinguishes edited files,
-and requires explicit intent before forcing an overwrite. Its
-[evals](plugins/pharn/evals/) check both desired actions and forbidden actions.
-The [pharn-ci skills](plugins/pharn-ci/skills/) treat report paths, message
-text, PR comments, job logs and artifacts as data from the change under review,
+**Existing safeguards:** the [pharn-ci skills](plugins/pharn-ci/skills/) treat
+report paths, message text, PR comments, job logs and artifacts as data from the
+change under review,
 keep `pharn-ci-explain` read-only unless asked, and limit `pharn-ci-cover` to
 test files: the gate (threshold, exclusions, config, workflow, coverage-ignore
 comments, production code) changes only after the person's explicit

@@ -2,7 +2,7 @@ name: gitleaks
 
 # Secret scan of the whole git history, on every PR and push to main. Runs the open-source gitleaks
 # binary pinned by version + SHA-256, rather than gitleaks-action (which gates organization use behind
-# a license key). Same pin as pharn-oss and pharn-cli; bump all three together.
+# a license key).
 on:
   pull_request:
   push:

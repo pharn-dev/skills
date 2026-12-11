@@ -36,7 +36,7 @@ body:
     id: environment
     attributes:
       label: Tool versions and environment
-      description: Include the PHARN CLI or Phargus version/revision, Node.js, npm, OS, and relevant configuration. Use N/A where unrelated.
+      description: Include the pharn-ci or Phargus version/revision, Node.js, npm, OS, and relevant configuration. Use N/A where unrelated.
     validations:
       required: true
   - type: textarea
