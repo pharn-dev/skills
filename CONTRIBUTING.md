@@ -25,14 +25,6 @@ security claims, read [LIMITS.md](LIMITS.md) and [THREAT-MODEL.md](THREAT-MODEL.
   Exception: `phargus` runs the same cases in Codex and Claude Code, which
   `claude plugin eval` cannot do, so its evals live in `src/phargus/evals/`.
 - Describe only what the tool version named in the skill actually does.
-- **No `ac-*` test files are merged.** The acceptance tests a PHARN run writes
-  (`/pharn-test`) are not merged as `ac-*.test.mjs` files. Before the pull
-  request merges, fold each one into a permanent test under a name that says
-  what it guards, or drop it. Keep an assertion only when a machine can decide
-  it and it would be a defect if false: a pin equals the manifest, a schema
-  copy's hash, a code list is complete, a shared file is identical. A test that
-  matches English sentences in a `SKILL.md`, a reference or the changelog is
-  dropped.
 - Commits follow [Conventional Commits](https://www.conventionalcommits.org/).
 
 ## CI gates
@@ -107,16 +99,8 @@ For `phargus`, `npm run eval` writes its report to the git-ignored
 `src/phargus/evals/results/<run>/`; after reviewing a run, the reviewer adds one
 dated row to [src/phargus/VERIFICATION.md](src/phargus/VERIFICATION.md).
 
-`npm test` also loads `.github/scripts/pharn-test-reporter.mjs` next to the
-`spec` reporter. It writes PHARN's `pharn-json` per-test results to
-`$PHARN_TEST_RESULTS` only when PHARN sets that variable, and writes nothing
-otherwise. PHARN reads the file only after a person adds
-`"testResults": { "test": "pharn-json" }` to `pharn.config.json`, which the
-PHARN CLI installs, so that line is a person's edit, not a build's. PHARN
-discovers its gates from the root `package.json` only, so the root `npm test`
-also runs the `src/phargus` unit tests: without them, PHARN's verify and
-regress stages could not see a `phargus` change's acceptance tests. Those tests
-resolve `prettier` from the root install, so the root jobs need no `npm ci` in
+The root `npm test` also runs the `src/phargus` unit tests, which resolve
+`prettier` from the root install, so the root jobs need no `npm ci` in
 `src/phargus`.
 
 Pinned versions and action SHAs are bumped deliberately, never with a floating

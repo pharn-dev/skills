@@ -15,8 +15,4 @@ plugins/*/skills/*/scripts
 # src/phargus formats itself and plugins/phargus (npm run format there).
 /src/phargus
 /plugins/phargus
-# Installed and updated by the PHARN CLI (pharn.records.json); not edited by hand.
-/pharn
 /.claude
-/pharn.config.json
-/pharn.records.json

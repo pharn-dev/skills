@@ -3,7 +3,7 @@
 [extend]
 useDefault = true
 
-# Same entry as pharn-dev/phargus: pharn.records.json, the PHARN tooling's bookkeeping file, maps repository
+# pharn.records.json is deleted but stays in history, which gitleaks.yml scans in full. It mapped repository
 # paths to SHA-256 hashes, and paths such as "secrets-in-code" make generic-api-key fire on those hashes.
 [[allowlists]]
 description = "pharn.records.json holds path-to-SHA-256 pairs, not credentials"

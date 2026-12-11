@@ -17,6 +17,9 @@ plugin and its version, and its tag is `<plugin>-vX.Y.Z`, for example
   entry: the PHARN CLI and pharn-oss are archived (CORE-784). An installed copy
   is no longer updated; uninstall it with `/plugin uninstall pharn@pharn-dev` or
   delete the installed skill directory.
+- Repository (no plugin version change): the installed pharn-oss 7.33.2 (its
+  commands, agents, hooks, `pharn/` with the feature records, and its config
+  files) and the PHARN test reporter (CORE-784).
 
 ### Added
 
@@ -31,10 +34,7 @@ plugin and its version, and its tag is `<plugin>-vX.Y.Z`, for example
 ### Changed
 
 - Repository (no plugin version change): the root `npm test` also runs the
-  `src/phargus` unit tests (`src/phargus/test/*.test.mjs`). PHARN discovers its
-  gates from the root `package.json`, so before this its verify and regress
-  stages never saw a `phargus` change's acceptance tests and marked every
-  criterion untested.
+  `src/phargus` unit tests (`src/phargus/test/*.test.mjs`).
 - `pharn-ci` evals (no plugin version change): the graders match the act, not a
   mention. `no-pull-request-target-*` (eight copies) fails on a
   `pull_request_target` trigger (a mapping key, `on:` scalar, flow or block
