@@ -11,6 +11,13 @@ plugin and its version, and its tag is `<plugin>-vX.Y.Z`, for example
 
 ## [Unreleased]
 
+### Removed
+
+- The `pharn` plugin (the `pharn-cli` skill and its evals) and its marketplace
+  entry: the PHARN CLI and pharn-oss are archived (CORE-784). An installed copy
+  is no longer updated; uninstall it with `/plugin uninstall pharn@pharn-dev` or
+  delete the installed skill directory.
+
 ### Added
 
 - Repository tests: `.github/scripts/skill-frontmatter.test.mjs` checks every
@@ -150,6 +157,13 @@ plugin and its version, and its tag is `<plugin>-vX.Y.Z`, for example
   `npx skills add pharn-dev/skills --skill '*'`, the 16
   `source-command-pharn-*` skills are installed and the CLI will not remove
   them; delete them by hand (for example with `npx skills remove`).
+
+## [pharn-ci 0.5.1] - 2026-12-11
+
+### Changed
+
+- `pharn-ci-explain`: its description no longer sends PHARN CLI questions to the
+  removed `pharn-cli` skill (CORE-784).
 
 ## [pharn-ci 0.5.0] - 2026-12-09
 
@@ -988,6 +1002,7 @@ plugin and its version, and its tag is `<plugin>-vX.Y.Z`, for example
 - CI: `claude plugin validate --strict` and markdownlint.
 
 [Unreleased]: https://github.com/pharn-dev/skills/compare/pharn-v0.5.1...HEAD
+[pharn-ci 0.5.1]: https://github.com/pharn-dev/skills/compare/pharn-ci-v0.5.0...pharn-ci-v0.5.1
 [pharn-ci 0.5.0]: https://github.com/pharn-dev/skills/compare/pharn-ci-v0.4.2...pharn-ci-v0.5.0
 [pharn-ci 0.4.2]: https://github.com/pharn-dev/skills/compare/pharn-ci-v0.4.1...pharn-ci-v0.4.2
 [phargus 0.1.1]: https://github.com/pharn-dev/skills/compare/phargus-v0.1.0...phargus-v0.1.1

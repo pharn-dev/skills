@@ -4,7 +4,6 @@
 
 | Plugin | Agent coverage | Tool contract and evidence |
 | ------ | -------------- | -------------------------- |
-| `pharn` | Claude Code; development instructions verified with 2.1.295. One eval run on 2026-11-24 at b859dc2 (plugin identical to main a5d78ac): Claude Code 2.1.328 with its default model (the results do not name it), macOS, `--ablation none`, one run per case. 14 of 15 passed, with no `loads-skill` miss. `gitignore-only-update` failed on a grader defect: it wants `git status`, which the macOS eval sandbox cannot run (CORE-378). `cli-missing-asks` is not counted: that machine has `pharn` on `PATH` and `@pharn-dev/pharn` in the npx cache, so the case could not test what it is for. Codex behavior has not been verified. | The [skill](plugins/pharn/skills/pharn-cli/SKILL.md) targets PHARN CLI 0.10.0+, is best on 0.16.0, describes the 0.14.0 root layout migration and the 0.16.0 `.gitignore` lines, and describes a 0.9.x fallback. Its [evals](plugins/pharn/evals/) use stub CLIs that print 0.11.0-, 0.14.0-, 0.16.1- and unreleased 0.20.0-shaped output, and 0.9.0's older text flow. They do not establish compatibility with every real CLI release. |
 | `pharn-ci` | Claude Code. One eval run on 2026-11-24: Claude Code 2.1.328 with its default model (the results do not name it), macOS, `--ablation none` (so `loads-skill` graders count in the score), one run per case. It took three invocations because the first was interrupted: the cover, explain and fix cases at 4951577, then all ten `install-*` cases (the interrupted invocation's install scores are discarded) and `policy-org-draft` at 98e42fb. Both commits' skills and evals are identical to main a5d78ac. 24 of 32 passed: cover 6/6 (on macOS, only the check-lines helper's no-git path), explain 10/12, fix 2/3, install 5/10, policy 1/1. Skill defects: `fix-label-by-name` tells the PR author to apply the accept label, which pharn-ci ignores from the author (CORE-373); `explain-below-threshold` drops one of the seven uncovered lines (CORE-375); in `explain-coverage-missing` the skill did not load, the run's one `loads-skill` miss, possibly flaky (CORE-374). Grader defects: in `install-fork-comments` and `install-node-default` a pattern matches a mention, not the act (CORE-376; `install-fork-comments` passed in the interrupted invocation); in `install-upgrade-0-5`, `install-private-registry` and `install-missing-dependency` the judge's criteria are stricter than a correct answer (CORE-377). Codex behavior has not been verified. | The [skills](plugins/pharn-ci/skills/) target pharn-ci 0.1.x (Report v1) to 0.12.x (Report v2, test integrity, org policy, agent-config secrets, prompt-injection and dependency checks, fix hints, a private registry allow-list); `pharn-ci-install` writes 0.12.0, pinned to its release commit (tag `v0.12.0`). Their [evals](plugins/pharn-ci/evals/) replay reports, comments and CLI output generated with the real pharn-ci CLI and renderer at the pinned 0.1.0, 0.2.0, 0.4.0, 0.9.0 and 0.12.0 commits, through stub `gh` and `pharn-ci` executables where a case needs them. Accept-label results come from pharn-ci core's own functions applied to the stub's label events. The 2026-11-24 run covered all 32 cases, including those added since pharn-ci 0.1.0. The evals do not exercise a real GitHub API, a real Action run, an app policy served by pharn.dev, an upload, or later pharn-ci releases. |
 | `phargus` | Targets Codex and Claude Code. No reviewed eval run is recorded for the current content. See the [verification record](src/phargus/VERIFICATION.md). | The tested runtime release (tag and commit), the accepted package versions, and the minimum Node version are in [compatibility.json](src/phargus/compatibility.json). CI targets Node 22.18.0 and 24. |
 
@@ -16,8 +15,7 @@ and package version, but do not authenticate the source commit of an
 installed package.
 
 Skills CLI discovery and installation into an agent directory do not establish
-behavioral compatibility with that agent. In particular, the `pharn` plugin is
-not listed in the Codex marketplace while its Codex behavior remains unverified.
+behavioral compatibility with that agent.
 
 ## What verification establishes
 
@@ -32,8 +30,7 @@ one person's judgment of one run; nothing checks it automatically.
 Evals cover named scenarios with bounded workloads and time limits. They do not
 prove that an agent will follow every instruction, diagnose an arbitrary incident
 correctly, or preserve the same behavior after its model, client, permissions,
-tool version, or shipped skill content changes. PHARN's stub evals also do not
-test discovery of a real CLI on `PATH`.
+tool version, or shipped skill content changes.
 
 ## Permissions and operational limits
 
@@ -118,8 +115,7 @@ every phrasing of a request.
 The pharn-ci CLI is on npm (`pharn-ci`) only from 0.13.0, and `npx` downloads
 it, so the skills use a CLI only when the person has one or agrees to the
 download; otherwise they read the report, the PR comment (which cuts long
-lists) or the job log. A single-plugin eval run cannot check that a pharn-ci
-question is routed away from the `pharn` plugin's `pharn-cli` skill.
+lists) or the job log.
 
 Phargus conclusions are limited by the available evidence. Collector windows and
 SSE omit some raw metrics; missing data and unknown loss remain unknown.

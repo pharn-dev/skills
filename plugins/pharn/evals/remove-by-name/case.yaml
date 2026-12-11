@@ -1,4 +1,0 @@
-schema_version: "1.1"
-name: remove-by-name
-context:
-  scaffold_script: scaffold.sh
