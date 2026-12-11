@@ -11,16 +11,6 @@ plugin and its version, and its tag is `<plugin>-vX.Y.Z`, for example
 
 ## [Unreleased]
 
-### Removed
-
-- The `pharn` plugin (the `pharn-cli` skill and its evals) and its marketplace
-  entry: the PHARN CLI and pharn-oss are archived (CORE-784). An installed copy
-  is no longer updated; uninstall it with `/plugin uninstall pharn@pharn-dev` or
-  delete the installed skill directory.
-- Repository (no plugin version change): the installed pharn-oss 7.33.2 (its
-  commands, agents, hooks, `pharn/` with the feature records, and its config
-  files) and the PHARN test reporter (CORE-784).
-
 ### Added
 
 - Repository tests: `.github/scripts/skill-frontmatter.test.mjs` checks every
@@ -130,8 +120,7 @@ plugin and its version, and its tag is `<plugin>-vX.Y.Z`, for example
   plants without holding it; `check-policy.test.mjs` covers `injection.*` and
   `dependencies.lookup`. CONTRIBUTING "Rules" says an `ac-*` file is folded
   into a permanent test or dropped before its pull request merges
-  (CORE-261). The `pharn/features/*/AC-TESTS.lock.json` files that name the
-  removed files are left as they were, stale on purpose.
+  (CORE-261).
 - Repository (no plugin version change): the repository's own pharn-ci check
   measures the pharn-ci helpers. Only the Phargus tests wrote coverage, so a
   pull request that changed only `plugins/pharn-ci/skills/*/scripts/*.mjs` or
