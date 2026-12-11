@@ -11,6 +11,16 @@ plugin and its version, and its tag is `<plugin>-vX.Y.Z`, for example
 
 ## [Unreleased]
 
+### Removed
+
+- The `pharn` plugin (the `pharn-cli` skill and its evals) and its marketplace
+  entry: the PHARN CLI and pharn-oss are archived (CORE-784). An installed copy
+  is no longer updated; uninstall it with `/plugin uninstall pharn@pharn-dev` or
+  delete the installed skill directory.
+- Repository (no plugin version change): the installed pharn-oss 7.33.2 (its
+  commands, agents, hooks, `pharn/` with the feature records, and its config
+  files) and the PHARN test reporter (CORE-784).
+
 ### Added
 
 - Repository tests: `.github/scripts/skill-frontmatter.test.mjs` checks every
