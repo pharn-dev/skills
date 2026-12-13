@@ -7,6 +7,11 @@ import { resolvePhargus } from './upstream.mjs';
 /** @typedef {import('./types.js').Event} Event */
 /** @typedef {import('./types.js').Window} Window */
 /** @typedef {import('./types.js').Rule} Rule */
+/** @typedef {import('./types.js').AlertSink} AlertSink */
+/** @typedef {import('./types.js').HeaderRecord} HeaderRecord */
+/** @typedef {import('./types.js').Sample} Sample */
+/** @typedef {import('./types.js').Span} Span */
+/** @typedef {import('./types.js').ErrorRecord} ErrorRecord */
 
 /** @param {string} path @param {AbortSignal} signal */
 async function* tail(path, signal) {
@@ -80,6 +85,43 @@ function describeSinks(sinks) {
   }));
 }
 
+/**
+ * Build ready AlertSink instances from validated --sinks config objects using Phargus 0.3+
+ * sink factories.
+ * @param {Record<string, unknown>[]} configs
+ * @param {import('./types.js').CollectorModule} api
+ * @param {(error: Error) => void} onError
+ * @returns {AlertSink[]}
+ */
+function buildSinks(configs, api, onError) {
+  return configs.map((entry) => {
+    const name = typeof entry.name === 'string' ? entry.name : undefined;
+    if (entry.type === 'file') {
+      return api.createFileSink({
+        path: /** @type {string} */ (entry.path),
+        ...(name !== undefined ? { name } : {}),
+        onError,
+      });
+    }
+    const { url, headers, timeoutMs, retries, backoffMs, maxInFlight, closeTimeoutMs } = entry;
+    return api.createWebhookSink({
+      url: /** @type {string} */ (url),
+      ...(name !== undefined ? { name } : {}),
+      ...(headers !== undefined
+        ? { headers: /** @type {Record<string, string>} */ (headers) }
+        : {}),
+      ...(timeoutMs !== undefined ? { timeoutMs: /** @type {number} */ (timeoutMs) } : {}),
+      ...(retries !== undefined ? { retries: /** @type {number} */ (retries) } : {}),
+      ...(backoffMs !== undefined ? { backoffMs: /** @type {number} */ (backoffMs) } : {}),
+      ...(maxInFlight !== undefined ? { maxInFlight: /** @type {number} */ (maxInFlight) } : {}),
+      ...(closeTimeoutMs !== undefined
+        ? { closeTimeoutMs: /** @type {number} */ (closeTimeoutMs) }
+        : {}),
+      onError,
+    });
+  });
+}
+
 /** @param {{project: string, packageName?: string, file: string, follow?: boolean, allowLogs?: boolean, host?: string, port?: number, windowMs?: number, intervalMs?: number, capacity?: number, durationMs?: number, token?: string, alerts?: string, sinks?: string, allowedHosts?: string[], signal?: AbortSignal}} options */
 export async function collect(options) {
   // Read and validate inputs before arming the duration timer and abort listener, so a bad
@@ -87,33 +129,33 @@ export async function collect(options) {
   /** @type {Rule[] | undefined} */ const alerts = options.alerts
     ? JSON.parse(await readFile(options.alerts, 'utf8'))
     : undefined;
-  const sinks = options.sinks ? await readSinks(options.sinks) : undefined;
+  const sinkConfigs = options.sinks ? await readSinks(options.sinks) : undefined;
   const upstream = await resolvePhargus(options.project, options.packageName);
-  const collectorApi = /** @type {unknown} */ (upstream.load('collector', ['createCollector']));
-  const dashboardApi = /** @type {unknown} */ (
-    upstream.load('dashboard', ['createDashboardServer'])
+  const collectorApi = /** @type {import('./types.js').CollectorModule} */ (
+    /** @type {unknown} */ (
+      upstream.load(
+        'collector',
+        sinkConfigs
+          ? ['createCollector', 'createFileSink', 'createWebhookSink']
+          : ['createCollector'],
+      )
+    )
   );
-  const { createCollector } = /** @type {import('./types.js').CollectorModule} */ (collectorApi);
-  const { createDashboardServer } = /** @type {import('./types.js').DashboardModule} */ (
-    dashboardApi
+  const dashboardApi = /** @type {import('./types.js').DashboardModule} */ (
+    /** @type {unknown} */ (upstream.load('dashboard', ['createDashboardServer']))
   );
   let sinkErrors = 0;
-  const collector = createCollector({
+  /** @param {Error} error */
+  const onSinkError = (error) => {
+    sinkErrors += 1;
+    process.stderr.write(JSON.stringify({ event: 'sink-error', message: error.message }) + '\n');
+  };
+  const alertSinks = sinkConfigs ? buildSinks(sinkConfigs, collectorApi, onSinkError) : undefined;
+  const collector = collectorApi.createCollector({
     windowMs: options.windowMs ?? 1000,
     capacity: options.capacity ?? 300,
     alerts,
-    ...(sinks
-      ? {
-          sinks,
-          /** @param {Error} error */
-          onSinkError: (error) => {
-            sinkErrors += 1;
-            process.stderr.write(
-              JSON.stringify({ event: 'sink-error', message: error.message }) + '\n',
-            );
-          },
-        }
-      : {}),
+    ...(alertSinks ? { sinks: alertSinks, onSinkError } : {}),
   });
   // Arm the timer and abort listener only right before the region whose finally clears them;
   // createCollector can still throw (for example on invalid alert rules).
@@ -126,7 +168,7 @@ export async function collect(options) {
   const status = quality();
   const tracker = qualityTracker(status, options.intervalMs ?? 1000);
   try {
-    dashboard = await createDashboardServer({
+    dashboard = await dashboardApi.createDashboardServer({
       collector,
       host: options.host ?? '127.0.0.1',
       port: options.port ?? 7070,
@@ -142,20 +184,22 @@ export async function collect(options) {
           maxEvents: Number.MAX_SAFE_INTEGER,
           allowLogs: options.allowLogs,
         });
-    async function* samples() {
+    /** @returns {AsyncGenerator<HeaderRecord | Sample | Span | ErrorRecord>} */
+    async function* records() {
       for await (const record of input) {
         if (controller.signal.aborted) break;
         tracker.add(record);
-        if (record.event === 'sample') yield record.data;
+        if (record.event === 'header' || record.event === 'sample' || record.event === 'error')
+          yield record.data;
         else if (record.event === 'span')
           yield { ...record.data, type: /** @type {const} */ ('span') };
         else
           throw new Error(
-            'collect accepts raw samples and spans; use capture for persisted windows',
+            'collect accepts raw headers, samples, spans and errors; use capture for persisted windows',
           );
       }
     }
-    await collector.consume(samples());
+    await collector.consume(records());
     if (status.invalidRecords) throw new Error('invalid input records: ' + status.invalidRecords);
     if (!controller.signal.aborted)
       await new Promise((resolve) =>
@@ -168,7 +212,7 @@ export async function collect(options) {
       windows: collector.windows.snapshot().length,
       spans: collector.spans.snapshot().length,
       alerts: collector.alerts.snapshot().length,
-      sinks: sinks ? describeSinks(sinks) : [],
+      sinks: sinkConfigs ? describeSinks(sinkConfigs) : [],
       sinkErrors,
       allowedHosts: options.allowedHosts ?? [],
       quality: status,
@@ -197,12 +241,18 @@ export async function readWindows(
   status = quality(),
 ) {
   /** @type {Window[]} */ const windows = [];
-  /** @type {import('./types.js').Sample[]} */ const samples = [];
+  /** @type {(HeaderRecord | Sample | ErrorRecord)[]} */ const rawRecords = [];
+  let sampleCount = 0;
   const tracker = qualityTracker(status, intervalMs);
   for await (const record of fileEvents(file, status, { maxEvents })) {
     tracker.add(record);
     if (record.event === 'window') windows.push(record.data);
-    else if (record.event === 'sample') samples.push(record.data);
+    else if (record.event === 'sample') {
+      sampleCount += 1;
+      rawRecords.push(record.data);
+    } else if (record.event === 'header' || record.event === 'error') {
+      rawRecords.push(record.data);
+    }
   }
   if (status.invalidRecords || status.truncated) {
     const causes = [];
@@ -212,12 +262,25 @@ export async function readWindows(
       causes.push('the ' + maxEvents + '-event cap was reached (raise it with --max-events)');
     throw new Error('rule replay requires valid, untruncated input: ' + causes.join('; '));
   }
-  if (windows.length && samples.length)
+  if (windows.length && sampleCount)
     throw new Error('rule replay cannot combine raw samples with already aggregated windows');
-  if (samples.length) {
-    await pipeline(samples, api.createWindowAggregator({ windowMs }), async (output) => {
-      for await (const window of output) windows.push(/** @type {Window} */ (window));
+  if (sampleCount) {
+    const collector = api.createCollector({ windowMs, capacity: 1 });
+    const unsubscribe = collector.subscribe({
+      window(window) {
+        windows.push(window);
+      },
     });
+    try {
+      await collector.consume(
+        (async function* () {
+          yield* rawRecords;
+        })(),
+      );
+    } finally {
+      unsubscribe();
+      await collector.close();
+    }
   }
   if (!windows.length) throw new Error('no windows available for rule replay');
   return windows;
@@ -229,9 +292,7 @@ export async function replayRules(options) {
     throw new Error('--mode must be alerts or sandbox');
   const upstream = await resolvePhargus(options.project, options.packageName);
   const api = /** @type {import('./types.js').CollectorModule} */ (
-    /** @type {unknown} */ (
-      upstream.load('collector', ['createWindowAggregator', 'createAlertEvaluator'])
-    )
+    /** @type {unknown} */ (upstream.load('collector', ['createCollector', 'createAlertEvaluator']))
   );
   const status = quality();
   const windows = await readWindows(

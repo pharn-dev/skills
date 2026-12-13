@@ -414,7 +414,8 @@ for (const client of clients) {
       if (scenario.id === 'sse') {
         assert.equal(tool.quality.loss.known, false);
         assert.equal(tool.metrics.externalMaxBytes, null);
-        assert.deepEqual(tool.hotspots, []);
+        assert.equal(tool.metrics.arrayBuffersMaxBytes, null);
+        assert(tool.hotspots.length > 0);
       }
       if (scenario.id === 'percentile') {
         assert.equal(tool.metrics.eventLoopMaxNs, 100_000_000);

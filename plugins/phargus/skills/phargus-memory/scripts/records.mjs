@@ -2,6 +2,7 @@ import { createReadStream } from 'node:fs';
 import { StringDecoder } from 'node:string_decoder';
 
 /** @typedef {import('./types.js').Event} Event */
+/** @typedef {import('./types.js').LossCounters} LossCounters */
 /** @typedef {import('./types.js').Quality} Quality */
 
 /** @param {unknown} value @returns {value is Record<string, unknown>} */
@@ -31,9 +32,74 @@ export function integer(value) {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 }
 
+/** @param {unknown} value @returns {value is number} */
+export function positiveInteger(value) {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
+}
+
 /** @param {unknown} value @param {string[]} paths */
 function integers(value, paths) {
   return paths.every((key) => integer(at(value, key)));
+}
+
+const COMMIT_PATTERN = /^[0-9a-fA-F]{7,40}$/;
+const ERROR_ORIGINS = new Set(['uncaught', 'rejection', 'handled']);
+
+/** @param {unknown} value */
+function optionalCommit(value) {
+  return value === undefined || (typeof value === 'string' && COMMIT_PATTERN.test(value));
+}
+
+/** @param {unknown} hotspots */
+function validHotspots(hotspots) {
+  return (
+    Array.isArray(hotspots) &&
+    hotspots.every(
+      (h) => typeof at(h, 'site') === 'string' && integers(h, ['events', 'totalStall', 'maxStall']),
+    )
+  );
+}
+
+/** @param {unknown} dropped */
+function validDropped(dropped) {
+  return (
+    integers(dropped, ['samples', 'spans']) &&
+    (at(dropped, 'errors') === undefined || integer(at(dropped, 'errors')))
+  );
+}
+
+/** @param {unknown} frame */
+function validErrorFrame(frame) {
+  return (
+    object(frame) &&
+    typeof frame.file === 'string' &&
+    positiveInteger(frame.line) &&
+    positiveInteger(frame.column) &&
+    (frame.function === undefined || typeof frame.function === 'string') &&
+    (frame.inApp === undefined || typeof frame.inApp === 'boolean') &&
+    (frame.path === undefined || typeof frame.path === 'string') &&
+    (frame.unmapped === undefined || frame.unmapped === true)
+  );
+}
+
+/** @param {unknown} item */
+function validWindowError(item) {
+  return (
+    object(item) &&
+    integer(item.timestamp) &&
+    ERROR_ORIGINS.has(String(item.origin)) &&
+    typeof item.class === 'string' &&
+    typeof item.signature === 'string' &&
+    Array.isArray(item.frames) &&
+    item.frames.every(validErrorFrame) &&
+    (item.code === undefined || typeof item.code === 'string') &&
+    (item.message === undefined || typeof item.message === 'string') &&
+    (item.traceId === undefined || typeof item.traceId === 'string') &&
+    optionalCommit(item.commit) &&
+    (item.signatureFlags === undefined ||
+      (Array.isArray(item.signatureFlags) &&
+        item.signatureFlags.every((flag) => typeof flag === 'string')))
+  );
 }
 
 const shared = [
@@ -58,14 +124,26 @@ export function parseRecord(raw) {
     ? raw.event
     : data.type === 'span'
       ? 'span'
-      : Object.hasOwn(data, 'timestamp')
-        ? 'sample'
-        : Object.hasOwn(data, 'start')
-          ? 'window'
-          : Object.hasOwn(data, 'ruleId')
-            ? 'alert'
-            : '';
-  if (kind === 'sample') {
+      : data.type === 'header'
+        ? 'header'
+        : data.type === 'error'
+          ? 'error'
+          : data.type === undefined && Object.hasOwn(data, 'timestamp')
+            ? 'sample'
+            : Object.hasOwn(data, 'start')
+              ? 'window'
+              : Object.hasOwn(data, 'ruleId')
+                ? 'alert'
+                : '';
+  if (kind === 'header') {
+    if (
+      data.type !== 'header' ||
+      !integer(data.pid) ||
+      !optionalCommit(data.commit) ||
+      (data.commitIgnored !== undefined && !integer(data.commitIgnored))
+    )
+      return null;
+  } else if (kind === 'sample') {
     if (
       !integers(data, [
         'timestamp',
@@ -80,17 +158,11 @@ export function parseRecord(raw) {
       ])
     )
       return null;
-    if (data.dropped !== undefined && !integers(data.dropped, ['samples', 'spans'])) return null;
+    if (data.pid !== undefined && !integer(data.pid)) return null;
+    if (data.suspendedMs !== undefined && !positiveInteger(data.suspendedMs)) return null;
+    if (data.dropped !== undefined && !validDropped(data.dropped)) return null;
     const hotspots = at(data, 'backpressure.hotspots');
-    if (
-      hotspots !== undefined &&
-      (!Array.isArray(hotspots) ||
-        !hotspots.every(
-          (h) =>
-            typeof at(h, 'site') === 'string' && integers(h, ['events', 'totalStall', 'maxStall']),
-        ))
-    )
-      return null;
+    if (hotspots !== undefined && !validHotspots(hotspots)) return null;
   } else if (kind === 'window') {
     if (
       !integers(data, [
@@ -107,10 +179,48 @@ export function parseRecord(raw) {
       Number(data.end) <= Number(data.start)
     )
       return null;
+    const hotspots = at(data, 'backpressure.hotspots');
+    if (hotspots !== undefined && !validHotspots(hotspots)) return null;
+    if (data.dropped !== undefined && !validDropped(data.dropped)) return null;
+    if (!optionalCommit(data.commit)) return null;
+    if (
+      data.suspended !== undefined &&
+      (!object(data.suspended) ||
+        !positiveInteger(data.suspended.count) ||
+        !positiveInteger(data.suspended.totalMs))
+    )
+      return null;
+    if (
+      data.errors !== undefined &&
+      (!object(data.errors) ||
+        !integer(data.errors.count) ||
+        !Array.isArray(data.errors.items) ||
+        !data.errors.items.every(validWindowError))
+    )
+      return null;
   } else if (kind === 'span') {
     if (
       !integers(data, ['startTimeMs', 'durationNs', 'statusCode']) ||
-      !['traceId', 'spanId', 'name', 'method', 'path'].every((key) => typeof data[key] === 'string')
+      !['traceId', 'spanId', 'name', 'method', 'path'].every(
+        (key) => typeof data[key] === 'string',
+      ) ||
+      (data.parentSpanId !== undefined && typeof data.parentSpanId !== 'string') ||
+      (data.aborted !== undefined && data.aborted !== true) ||
+      !optionalCommit(data.commit)
+    )
+      return null;
+  } else if (kind === 'error') {
+    if (
+      data.type !== 'error' ||
+      !integers(data, ['pid', 'timestamp']) ||
+      !ERROR_ORIGINS.has(String(data.origin)) ||
+      typeof data.class !== 'string' ||
+      !Array.isArray(data.frames) ||
+      !data.frames.every(validErrorFrame) ||
+      (data.code !== undefined && typeof data.code !== 'string') ||
+      (data.message !== undefined && typeof data.message !== 'string') ||
+      (data.traceId !== undefined && typeof data.traceId !== 'string') ||
+      !optionalCommit(data.commit)
     )
       return null;
   } else if (kind === 'alert') {
@@ -138,6 +248,8 @@ export function quality() {
     gaps: 0,
     stalledSamples: 0,
     stalledMs: 0,
+    suspendedSamples: 0,
+    suspendedMs: 0,
     loss: { known: false, initial: null, delta: { samples: 0, spans: 0 }, resets: 0 },
   };
 }
@@ -180,7 +292,7 @@ export async function* lines(input) {
   else if (pending.trim()) yield pending.replace(/\r$/, '');
 }
 
-const recordKinds = ['sample', 'window', 'span', 'alert'];
+const recordKinds = ['header', 'sample', 'window', 'span', 'error', 'alert'];
 
 /**
  * True when a JSON object carries a Phargus field with the type Phargus writes. A string
@@ -193,6 +305,8 @@ function phargusShaped(raw) {
     (typeof raw.timestamp === 'number' ||
       object(raw.eventLoop) ||
       raw.type === 'span' ||
+      raw.type === 'header' ||
+      raw.type === 'error' ||
       typeof raw.start === 'number' ||
       typeof raw.ruleId === 'string' ||
       (recordKinds.includes(String(raw.event)) && object(raw.data)))
@@ -275,11 +389,6 @@ export function sampleInterval(timestamp, intervalMs) {
   return { startMs: timestamp - intervalMs, endMs: timestamp };
 }
 
-/** @param {unknown} value @returns {value is number} */
-export function positiveInteger(value) {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
-}
-
 /**
  * Raw sample interval: explicit flag, then the interval a capture recorded in its manifest,
  * then declared conditions.intervalMs, then 1000.
@@ -295,11 +404,12 @@ export function samplingInterval(explicit, conditions, recorded) {
 }
 
 /**
- * A raw sample that is late but explained by its own eventLoop.max is stalled, not a gap.
+ * A raw sample that is late but explained by its own eventLoop.max is stalled, not a gap;
+ * a resumed sample carrying suspendedMs was stopped externally and counts as suspended.
  * @param {Quality} status @param {number} intervalMs
  */
 export function qualityTracker(status, intervalMs) {
-  /** @type {{samples: number, spans: number} | undefined} */ let previousLoss;
+  /** @type {LossCounters | undefined} */ let previousLoss;
   /** @type {number | undefined} */ let previousSample;
   /** @type {number | undefined} */ let previousWindowEnd;
   let samples = 0;
@@ -309,14 +419,21 @@ export function qualityTracker(status, intervalMs) {
     add(record) {
       if (record.event === 'sample') {
         samples += 1;
-        const { timestamp, dropped } = record.data;
+        const { timestamp, dropped, suspendedMs } = record.data;
+        if (suspendedMs !== undefined) {
+          status.suspendedSamples += 1;
+          status.suspendedMs = Math.min(Number.MAX_SAFE_INTEGER, status.suspendedMs + suspendedMs);
+        }
         if (previousSample !== undefined) {
           const lateness = timestamp - previousSample - intervalMs;
           if (timestamp <= previousSample) status.gaps += 1;
           else if (lateness > intervalMs * 0.5) {
-            // eventLoop.max is in nanoseconds; lateness is in milliseconds.
-            if (lateness > record.data.eventLoop.max / 1e6 + intervalMs * 0.5) status.gaps += 1;
-            else {
+            if (suspendedMs !== undefined) {
+              if (lateness > suspendedMs + intervalMs * 0.5) status.gaps += 1;
+            } else if (lateness > record.data.eventLoop.max / 1e6 + intervalMs * 0.5) {
+              // eventLoop.max is in nanoseconds; lateness is in milliseconds.
+              status.gaps += 1;
+            } else {
               status.stalledSamples += 1;
               status.stalledMs = Math.min(Number.MAX_SAFE_INTEGER, status.stalledMs + lateness);
             }
@@ -329,8 +446,12 @@ export function qualityTracker(status, intervalMs) {
           if (previousLoss) {
             // After a counter reset the producer restarted from 0, so its current counters are
             // all records dropped since the restart.
+            const prevErrors = previousLoss.errors ?? 0;
+            const currErrors = dropped.errors ?? 0;
             const reset =
-              dropped.samples < previousLoss.samples || dropped.spans < previousLoss.spans;
+              dropped.samples < previousLoss.samples ||
+              dropped.spans < previousLoss.spans ||
+              currErrors < prevErrors;
             if (reset) status.loss.resets += 1;
             const base = reset ? { samples: 0, spans: 0 } : previousLoss;
             status.loss.delta.samples = Math.min(
@@ -341,6 +462,13 @@ export function qualityTracker(status, intervalMs) {
               Number.MAX_SAFE_INTEGER,
               status.loss.delta.spans + dropped.spans - base.spans,
             );
+            if (dropped.errors !== undefined || status.loss.delta.errors !== undefined) {
+              const baseErrors = reset ? 0 : prevErrors;
+              status.loss.delta.errors = Math.min(
+                Number.MAX_SAFE_INTEGER,
+                (status.loss.delta.errors ?? 0) + currErrors - baseErrors,
+              );
+            }
           }
           previousLoss = dropped;
         }
@@ -348,6 +476,16 @@ export function qualityTracker(status, intervalMs) {
         if (previousWindowEnd !== undefined && record.data.start !== previousWindowEnd)
           status.gaps += 1;
         previousWindowEnd = record.data.end;
+        if (record.data.suspended) {
+          status.suspendedSamples = Math.min(
+            Number.MAX_SAFE_INTEGER,
+            status.suspendedSamples + record.data.suspended.count,
+          );
+          status.suspendedMs = Math.min(
+            Number.MAX_SAFE_INTEGER,
+            status.suspendedMs + record.data.suspended.totalMs,
+          );
+        }
       }
       status.loss.known = samples > 0 && withLoss === samples;
     },

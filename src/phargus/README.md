@@ -5,7 +5,7 @@ memory analysis, fix verification, and alert rules. This directory holds the sou
 and tooling for the `phargus` plugin in [pharn-dev/skills](https://github.com/pharn-dev/skills);
 the plugin itself is generated into plugins/phargus/ at the repository root.
 
-Status: 0.1.1 development draft. Deterministic checks pass; no reviewed eval run is
+Status: 0.2.0 development draft. Deterministic checks pass; no reviewed eval run is
 recorded for the shipped content. See [VERIFICATION.md](VERIFICATION.md).
 
 Five workflows share one tested Phargus contract. Each skill includes its own references
@@ -45,7 +45,7 @@ under the same marketplace name. Remove that marketplace before adding pharn-dev
 For the Argus rename, uninstall argus@pharn-dev before installing phargus@pharn-dev;
 the plugin identity changed. Replace any standalone `argus-*` skill directories with
 the corresponding `phargus-*` directories. Application recipes now use
-@pharn-dev/phargus imports, PHARGUS_* variables, phargus.config.json/js and .phargus/.
+@pharn-dev/phargus imports, PHARGUS_* variables, phargus.config.json and .phargus/.
 Migrate those recipes after installing a compatible renamed runtime.
 
 ### One standalone skill
@@ -95,10 +95,10 @@ Capture artifacts preserve source/quality metadata. SSE history classification i
 event-time estimate, and raw-loss counters remain unknown; it cannot establish a
 complete controlled performance comparison by itself.
 
-Phargus is tested at release tag v0.1.0 (commit 819a795875fc547e7daeccc0f0b50846ba642286),
-package @pharn-dev/phargus version 0.1.0, which is published on npm. Install it in the
-application with npm install @pharn-dev/phargus@0.1.0. The helpers accept installed
-versions >=0.1.0 <0.2.0. See [the tested contract](knowledge/compatibility.md) and
+Phargus is tested at release tag v0.3.1 (commit 0780f447d6fe8be5a354b72908c4d58de9812723),
+package @pharn-dev/phargus version 0.3.1, which is published on npm. Install it in the
+application with npm install @pharn-dev/phargus@0.3.1. The helpers accept installed
+versions >=0.3.1 <0.4.0. See [the tested contract](knowledge/compatibility.md) and
 [verification](VERIFICATION.md).
 doctor, collect, heap and rules resolve the application's package using --project.
 --phargus-package supports an installed alias. summarize, compare and capture need no

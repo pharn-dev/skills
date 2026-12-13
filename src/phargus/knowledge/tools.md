@@ -23,7 +23,8 @@ node /skill/scripts/phargus.mjs rules --project /app --file /captures/windows.nd
 Use --token-env PHARGUS_DASHBOARD_TOKEN to supply bearer authentication from that
 environment variable. Never put the value in a command, report or checked-in file.
 Capture refuses redirects. Prefer loopback or the user's authenticated tunnel for
-remote dashboards; remote binding requires a Phargus dashboard token.
+remote dashboards; non-loopback --host or any non-loopback --allowed-host requires a
+Phargus dashboard token of at least 16 characters.
 
 Capture reserves events.ndjson and manifest.json in --out, without overwriting prior
 measurements. A capture that fails before its first event removes both files, so a retry
@@ -36,8 +37,8 @@ A leading UTF-8 byte order mark is ignored. A line over 1 MiB counts as one inva
 and reading continues after it; SSE responses have a 64 MiB cap. --allow-logs allows
 unrelated log lines, including JSON logs such as winston or pino lines, while continuing to
 report malformed Phargus records: a JSON object with a numeric timestamp or start, an object
-eventLoop, type "span", a string ruleId or a Phargus event envelope, and recognizable
-truncated Phargus JSON. A capture manifest whose quality.invalidRecords or
+eventLoop, type "header", "span" or "error", a string ruleId or a Phargus event envelope,
+and recognizable truncated Phargus JSON. A capture manifest whose quality.invalidRecords or
 quality.ignoredLogs is not a non-negative integer is refused.
 Collection fails on corrupt data in both file and --follow modes.
 Invalid records are not zeros. rules buffers its input, so replay keeps a 10,000-event
@@ -52,14 +53,16 @@ resolving a relative name against the application directory. The .phargus/ paths
 are capture locations, not result destinations.
 An inconclusive comparison is a valid result, not a command failure.
 
-Doctor lists script names and the known agent configuration fields, without echoing
-inline script credentials or arbitrary config values. application.type is module or
-commonjs; from phargus.config.json it reports output only as a string, intervalMs and
-queueBound only as positive integers and enabled only as a boolean, and leaves out any
-other value. Script names and output are cut to 200 characters followed by …. When only
-phargus.config.js exists, config is { file: phargus.config.js, read: false }: doctor does
-not run it. Inspect the application's own
-package.json locally when selecting its start command.
+Doctor lists script names, all seven subpath exports (agent, collector, analyzer,
+dashboard, plugin-runner, otel, pharn) and the known agent configuration fields, without
+echoing inline script credentials or arbitrary config values. application.type is module or
+commonjs; from phargus.config.json it reports output as a string, outputMaxBytes as a
+non-negative integer, intervalMs and queueBound as positive integers, spanBuffer as an
+integer 0..65536, and enabled and errorMessages as booleans, leaving out any other value.
+Script names and output are cut to 200 characters followed by …. When only
+phargus.config.js exists, config is { file: phargus.config.js, read: false }: neither
+doctor nor Phargus 0.3+ runs it. Inspect the application's own package.json locally when
+selecting its start command.
 
 Raw sample interval precedence: explicit --interval-ms, then the intervalMs a capture
 recorded in its manifest, then declared conditions intervalMs, then 1000.
@@ -72,19 +75,24 @@ Capture conditions are user-supplied JSON, not an environment dump. Comparison e
 workload, concurrency, requests, warmupMs, durationMs, nodeVersion, machine, intervalMs
 and windowMs to match. Actual duration and sample coverage must agree within 5%; the helper
 also checks them against the declared duration and sampling interval. Record revision/config
-labels too to explain the intended change. Summaries reject mixed sample/window input and
-align request metrics with runtime coverage; requests reports excluded spans and their
-separate overall period. requests.routes lists up to 20 method+path entries (count,
-p50Ns, p99Ns, maxNs, serverErrors) from the same selected spans, ordered by count then
-p99Ns; requests.distinctRoutes counts the selected pairs, so truncation is visible. Past
-10,000 tracked pairs, later pairs are counted in one (other) route, requests.routesFolded
-is true and requests.distinctRoutes is a lower bound.
+labels too to explain the intended change. Summaries reject mixed sample/window input,
+align request metrics with runtime coverage, fold hotspots from both raw samples and
+collector windows, and report observed commits, error counts/origins/classes and
+observedAbortedRequests; requests reports excluded spans and their separate overall period.
+requests.routes lists up to 20 method+path entries (count, p50Ns, p99Ns, maxNs,
+serverErrors) from the same selected spans, ordered by count then p99Ns;
+requests.distinctRoutes counts the selected pairs, so truncation is visible. Past 10,000
+tracked pairs, later pairs are counted in one (other) route, requests.routesFolded is true
+and requests.distinctRoutes is a lower bound.
 
 collect --project /app --file /app/.phargus/raw.ndjson --follow serves the collector and
-dashboard until SIGINT/SIGTERM. --duration-ms bounds a diagnostic run; --port 0 selects
-an ephemeral test port. The ready event on stderr contains the URL. --rules loads
-collector alert JSON; --sinks loads a JSON array of file/webhook alert sinks (stdout is
-refused). --allowed-host NAME, repeatable, lets the dashboard answer a proxy's Host name.
+dashboard until SIGINT/SIGTERM, forwarding raw headers, samples, spans and errors into the
+collector. --duration-ms bounds a diagnostic run; --port 0 selects an ephemeral test port.
+The ready event on stderr contains the URL. --rules loads collector alert JSON; --sinks
+loads a JSON array of file/webhook alert sink configs and instantiates Phargus sink
+factories (stdout is refused). --allowed-host NAME, repeatable, lets the dashboard answer a
+proxy's Host name (non-loopback names require a >=16-character token via --token-env).
 The result lists sink types/names, sinkErrors and allowedHosts, never sink paths or URLs.
-Its quality reports gaps, stalled samples and loss as summarize does, over the records read
-before the run stopped. Rotation/truncation requires starting a fresh collection.
+Its quality reports gaps, stalled samples, suspended samples and loss as summarize does,
+over the records read before the run stopped. Rotation/truncation requires starting a fresh
+collection.

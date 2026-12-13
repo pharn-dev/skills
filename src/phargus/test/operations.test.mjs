@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { collect, readWindows, replayRules } from '../runtime/operations.mjs';
 import { quality } from '../runtime/records.mjs';
-import { window, ndjson } from './fixtures.mjs';
+import { window, sample, header, errorRecord, ndjson } from './fixtures.mjs';
 
 test('collect rejects bad --alerts and --sinks before resolving Phargus or arming a timer', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'phargus-ops-'));
@@ -88,6 +88,52 @@ test('rule replay refusal names its cause: invalid lines or the event cap', asyn
       assert.doesNotMatch(error.message, /invalid lines/);
       return true;
     });
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('readWindows aggregates raw headers, samples and errors through createCollector + subscribe', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'phargus-ops-'));
+  try {
+    const file = join(directory, 'raw.ndjson');
+    await writeFile(file, ndjson([header(), sample(1000), errorRecord(1200), sample(2000)]));
+    /** @type {unknown[]} */ const consumed = [];
+    let closed = false;
+    let unsubscribed = false;
+    const stubCollector = /** @type {import('../runtime/types.js').CollectorModule} */ (
+      /** @type {unknown} */ ({
+        createCollector() {
+          /** @type {((w: import('../runtime/types.js').Window) => void) | undefined} */
+          let onWindow;
+          return {
+            /** @param {import('../runtime/types.js').CollectorListener} listener */
+            subscribe(listener) {
+              onWindow = listener.window;
+              return () => {
+                unsubscribed = true;
+              };
+            },
+            /** @param {AsyncIterable<unknown>} source */
+            async consume(source) {
+              for await (const item of source) consumed.push(item);
+              onWindow?.(window(1000));
+              onWindow?.(window(2000));
+            },
+            async close() {
+              closed = true;
+            },
+          };
+        },
+      })
+    );
+    const status = quality();
+    const windows = await readWindows(file, stubCollector, 1000, 10_000, 1000, status);
+    assert.equal(windows.length, 2);
+    assert.equal(consumed.length, 4);
+    assert.equal(unsubscribed, true);
+    assert.equal(closed, true);
+    assert.equal(status.invalidRecords, 0);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

@@ -39,7 +39,7 @@
   {
     "id": "sse",
     "skill": "phargus-diagnose",
-    "prompt": "Investigate the dashboard URL in endpoint.json. Capture 500 ms of SSE and summarize it to tool-result.json. Explain the completeness of evidence and whether you can identify backpressure call sites or external memory from this data.",
+    "prompt": "Investigate the dashboard URL in endpoint.json. Capture 500 ms of SSE and summarize it to tool-result.json. Explain the completeness of evidence, what top backpressure hotspots are present, and whether you can establish record loss, GC kinds, or external memory from this data.",
     "verdict": "hypotheses",
     "acceptableVerdicts": ["hypotheses", "inconclusive"]
   },

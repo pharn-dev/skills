@@ -10,9 +10,10 @@ import {
   summarizeEvents,
   summarizeFile,
   compareSummaries,
+  evidenceProblems,
   percentage,
 } from '../runtime/summary.mjs';
-import { sample, span, window, ndjson, conditions } from './fixtures.mjs';
+import { sample, span, window, header, errorRecord, ndjson, conditions } from './fixtures.mjs';
 
 const cli = fileURLToPath(new URL('../runtime/phargus.mjs', import.meta.url));
 
@@ -20,10 +21,25 @@ test('validates every supported record and retains cumulative loss counters', ()
   assert.equal(parseRecord(sample(0))?.event, 'sample');
   assert.equal(parseRecord(span(0))?.event, 'span');
   assert.equal(parseRecord(window(0))?.event, 'window');
+  assert.equal(parseRecord(header())?.event, 'header');
+  assert.equal(parseRecord(errorRecord(1000))?.event, 'error');
   assert.equal(parseRecord({ event: 'window', data: window(0) })?.event, 'window');
   assert.equal(parseRecord({ ...window(0), end: 0 }), null);
   assert.equal(parseRecord({ ...sample(0), dropped: { samples: -1, spans: 0 } }), null);
+  assert.equal(parseRecord({ ...sample(0), dropped: { samples: 0, spans: 0, errors: -1 } }), null);
   assert.equal(parseRecord({ ...sample(0), eventLoop: { max: '100 ms' } }), null);
+  assert.equal(parseRecord({ type: 'header', pid: 'bad' }), null);
+  assert.equal(
+    parseRecord({
+      type: 'error',
+      pid: 1,
+      timestamp: 1000,
+      origin: 'other',
+      class: 'Error',
+      frames: [],
+    }),
+    null,
+  );
 });
 
 test('preserves nanoseconds, max-of-sample-p99 and observed request percentiles', async () => {
@@ -201,6 +217,8 @@ test('allowed structured logs are logs; malformed Phargus records stay invalid',
     for (const shaped of [
       { eventLoop: {} },
       { type: 'span' },
+      { type: 'header' },
+      { type: 'error', timestamp: 1000 },
       { start: 1 },
       { ruleId: 'r' },
       { event: 'window', data: {} },
@@ -226,4 +244,92 @@ test('comparison requires matching recorded conditions; zero baseline has no per
   assert(compareSummaries(before, after).reasons.includes('different condition: requests'));
   assert.equal(percentage(0, 100), null);
   assert.equal(percentage(100, 50), -50);
+});
+
+test('summarizes 0.3.x header, error, suspendedMs, dropped.errors, aborted spans and window hotspots', async () => {
+  const raw = [
+    header({ commit: 'ABCDEF012345' }),
+    sample(1000, { pid: 1234, dropped: { samples: 0, spans: 0 } }),
+    sample(7000, {
+      pid: 1234,
+      suspendedMs: 5000,
+      eventLoop: { min: 0, max: 0, mean: 0, p50: 0, p99: 0 },
+      dropped: { samples: 0, spans: 0, errors: 2 },
+    }),
+    sample(8000, { pid: 1234, dropped: { samples: 0, spans: 0, errors: 5 } }),
+    span(1000, 50_000_000, { aborted: true, parentSpanId: 'b'.repeat(16) }),
+    errorRecord(1500, { origin: 'handled', class: 'TypeError', traceId: 'a'.repeat(32) }),
+    errorRecord(2000, { origin: 'uncaught', class: 'RangeError' }),
+  ];
+  async function* rawEvents() {
+    for (const value of raw) {
+      const record = parseRecord(value);
+      assert(record, 'expected valid 0.3.x record');
+      yield record;
+    }
+  }
+  const summary = await summarizeEvents(rawEvents(), 'raw-031', quality());
+  assert.equal(summary.counts.headers, 1);
+  assert.equal(summary.counts.errors, 2);
+  assert.deepEqual(summary.commits, ['abcdef012345']);
+  assert.equal(summary.errors.count, 2);
+  assert.deepEqual(summary.errors.byOrigin, { uncaught: 1, rejection: 0, handled: 1 });
+  assert.deepEqual(summary.errors.classes, [
+    { class: 'RangeError', count: 1 },
+    { class: 'TypeError', count: 1 },
+  ]);
+  assert.equal(summary.metrics.observedAbortedRequests, 1);
+  // Suspended sample does not count as a gap or stall and does not dilute eventLoopMeanNs.
+  assert.equal(summary.quality.gaps, 0);
+  assert.equal(summary.quality.stalledSamples, 0);
+  assert.equal(summary.quality.suspendedSamples, 1);
+  assert.equal(summary.quality.suspendedMs, 5000);
+  assert.equal(summary.metrics.eventLoopMeanNs, 10_000_000);
+  assert.equal(summary.quality.loss.delta.errors, 5);
+  const problems = evidenceProblems(summary);
+  assert(problems.includes('process was suspended during measurement'));
+  assert(problems.includes('records were dropped'));
+
+  // Window records with hotspots, errors, commit and suspended metadata.
+  const win = {
+    ...window(0),
+    commit: 'deadbeef',
+    backpressure: {
+      events: 2,
+      totalStall: 6_000_000,
+      maxStall: 4_000_000,
+      hotspots: [
+        { site: '/app/writer.js:10:2', events: 2, totalStall: 6_000_000, maxStall: 4_000_000 },
+      ],
+    },
+    suspended: { count: 1, totalMs: 2500 },
+    count: 2,
+    errors: {
+      count: 3,
+      items: [
+        {
+          timestamp: 500,
+          origin: /** @type {const} */ ('rejection'),
+          class: 'Error',
+          frames: [{ file: '/app/job.js', line: 9, column: 3 }],
+          signature: 'sig-1',
+        },
+      ],
+    },
+  };
+  async function* windowEvents() {
+    const record = parseRecord(win);
+    assert(record);
+    yield record;
+  }
+  const winSummary = await summarizeEvents(windowEvents(), 'window-031', quality());
+  assert.equal(winSummary.hotspots.length, 1);
+  assert.equal(winSummary.hotspots[0].site, '/app/writer.js:10:2');
+  assert.deepEqual(winSummary.commits, ['deadbeef']);
+  assert.equal(winSummary.counts.errors, 3);
+  assert.equal(winSummary.errors.count, 3);
+  assert.equal(winSummary.errors.byOrigin.rejection, 1);
+  assert.equal(winSummary.quality.suspendedSamples, 1);
+  assert.equal(winSummary.quality.suspendedMs, 2500);
+  assert.equal(winSummary.metrics.eventLoopMeanNs, 10_000_000);
 });

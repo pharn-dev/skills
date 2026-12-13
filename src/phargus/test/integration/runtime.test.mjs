@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { request as httpRequest } from 'node:http';
+import { createServer as createHttpServer, request as httpRequest } from 'node:http';
 import { createServer as createNetServer } from 'node:net';
 import { readFile, writeFile, rename, mkdtemp, mkdir, rm, cp } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -43,10 +43,10 @@ async function ready(child) {
 
 test('doctor resolves exports without auto-starting the agent', async () => {
   const result = await doctor(project);
-  assert.equal(result.package.version, '0.1.0');
+  assert.equal(result.package.version, '0.3.1');
   assert.equal(result.package.testedCommit, prepared.commit);
   assert.equal(result.package.sourceCommitVerified, false);
-  assert.equal(Object.keys(result.exports).length, 6);
+  assert.equal(Object.keys(result.exports).length, 7);
   const missing = await mkdtemp(join(scratch, 'missing-'));
   await writeFile(join(missing, 'package.json'), '{}');
   await assert.rejects(doctor(missing), /not installed/);
@@ -459,12 +459,29 @@ test('collect delivers alerts to a file sink and refuses stdout sinks', async ()
 test('collect answers proxy host names only when listed with --allowed-host', async () => {
   const file = join(scratch, 'collect-hosts.ndjson');
   await writeFile(file, ndjson([sample(Date.now())]));
+  // Phargus 0.3+ requires a >=16-char token whenever allowedHosts names a non-loopback host.
+  await assert.rejects(
+    collect({
+      project,
+      file,
+      durationMs: 50,
+      port: 0,
+      allowedHosts: ['phargus.internal'],
+    }),
+    /token/i,
+  );
+  const token = 'phargus-test-token-1234';
   /** @param {string} url @param {string} host @returns {Promise<number>} */
   const status = (url, host) =>
     new Promise((resolve, reject) => {
       const target = new URL('/events', url);
       const request = httpRequest(
-        { host: target.hostname, port: target.port, path: target.pathname, headers: { host } },
+        {
+          host: target.hostname,
+          port: target.port,
+          path: target.pathname,
+          headers: { host, authorization: 'Bearer ' + token },
+        },
         (response) => {
           resolve(response.statusCode ?? 0);
           response.destroy();
@@ -487,6 +504,7 @@ test('collect answers proxy host names only when listed with --allowed-host', as
       file,
       durationMs: 600,
       port: /** @type {number} */ (port),
+      token,
       ...(allowed ? { allowedHosts: ['phargus.internal'] } : {}),
     });
     await sleep(200);
@@ -532,14 +550,15 @@ test('collect reports the gap and loss of a lossy recording as summarize does', 
   }
 });
 
-test('rules reports the hole a forWindows alert spans without changing the alerts', async () => {
+test('rules reports the hole and resets forWindows on non-adjacent windows', async () => {
   const file = join(scratch, 'rules-gap.ndjson');
   await writeFile(
     file,
     ndjson([
       window(1_700_000_000_000, 100_000_000),
       window(1_700_003_600_000, 100_000_000),
-      window(1_700_003_601_000, 10_000_000),
+      window(1_700_003_601_000, 100_000_000),
+      window(1_700_003_602_000, 10_000_000),
     ]),
   );
   const rules = join(scratch, 'rules-gap-alerts.json');
@@ -553,8 +572,8 @@ test('rules reports the hole a forWindows alert spans without changing the alert
   assert.deepEqual(
     alerts.alerts?.map((alert) => [alert.state, alert.windowStart]),
     [
-      ['firing', 1_700_003_600_000],
-      ['resolved', 1_700_003_601_000],
+      ['firing', 1_700_003_601_000],
+      ['resolved', 1_700_003_602_000],
     ],
   );
   const directory = join(scratch, 'rules-gap-sandbox');
@@ -642,4 +661,96 @@ test('a clean recording keeps collect and rules results, and rules adds a clean 
     delta: { samples: 0, spans: 0 },
     resets: 0,
   });
+});
+
+test('real 0.3.1 PHARGUS_COMMIT header, captureError and webhook sink work end to end', async () => {
+  const file = join(scratch, 'agent-commit-error.ndjson');
+  const app = join(project, 'app-error.mjs');
+  await writeFile(
+    app,
+    [
+      "import http from 'node:http';",
+      "import { captureError } from '@pharn-dev/phargus/agent';",
+      'const server = http.createServer((_req, res) => {',
+      "  captureError(new TypeError('boom'));",
+      '  res.statusCode = 500;',
+      "  res.end('err');",
+      '});',
+      "server.listen(0, '127.0.0.1', () => console.log(JSON.stringify({ url: 'http://127.0.0.1:' + server.address().port })));",
+      "process.on('SIGTERM', () => server.close());",
+    ].join('\n'),
+  );
+  const child = spawn(process.execPath, ['--import', '@pharn-dev/phargus/agent', app], {
+    cwd: project,
+    env: {
+      ...process.env,
+      PHARGUS_OUTPUT: file,
+      PHARGUS_INTERVAL_MS: '100',
+      PHARGUS_COMMIT: 'deadbeef1234',
+    },
+  });
+  try {
+    const info = await ready(child);
+    const response = await fetch(info.url + '/fail');
+    assert.equal(response.status, 500);
+    await sleep(350);
+  } finally {
+    child.kill('SIGTERM');
+    await new Promise((resolve) => child.once('exit', resolve));
+  }
+  const summarized = await summarizeFile(file, { intervalMs: 100 });
+  assert.equal(summarized.quality.invalidRecords, 0);
+  assert.equal(summarized.counts.headers, 1);
+  assert(summarized.counts.errors >= 1, 'expected at least one captured error');
+  assert.deepEqual(summarized.commits, ['deadbeef1234']);
+  assert.equal(summarized.errors.byOrigin.handled, 1);
+  assert.equal(summarized.errors.classes[0]?.class, 'TypeError');
+
+  // Deliver an alert through the webhook sink factory via collect --sinks.
+  /** @type {unknown[]} */ const received = [];
+  const webhook = createHttpServer((req, res) => {
+    let body = '';
+    req.on('data', (chunk) => {
+      body += chunk.toString();
+    });
+    req.on('end', () => {
+      received.push(JSON.parse(body));
+      res.statusCode = 200;
+      res.end('ok');
+    });
+  });
+  await new Promise((resolve) => webhook.listen(0, '127.0.0.1', () => resolve(undefined)));
+  const addr = /** @type {import('node:net').AddressInfo} */ (webhook.address());
+  try {
+    const rules = join(scratch, 'webhook-alerts.json');
+    await writeFile(
+      rules,
+      JSON.stringify([
+        { id: 'any-rss', metric: 'memory.rssMax', comparison: '>=', threshold: 1, forWindows: 1 },
+      ]),
+    );
+    const sinks = join(scratch, 'webhook-sinks.json');
+    await writeFile(
+      sinks,
+      JSON.stringify([
+        { type: 'webhook', name: 'hook', url: 'http://127.0.0.1:' + addr.port + '/hook' },
+      ]),
+    );
+    const collected = await collect({
+      project,
+      file,
+      durationMs: 300,
+      port: 0,
+      intervalMs: 100,
+      windowMs: 100,
+      alerts: rules,
+      sinks,
+    });
+    assert.equal(collected.quality.invalidRecords, 0);
+    assert.equal(collected.sinkErrors, 0);
+    assert.deepEqual(collected.sinks, [{ type: 'webhook', name: 'hook' }]);
+    assert(received.length >= 1, 'expected webhook sink delivery');
+  } finally {
+    await new Promise((resolve) => webhook.close(resolve));
+  }
 });

@@ -33,6 +33,9 @@ plugin and its version, and its tag is `<plugin>-vX.Y.Z`, for example
 
 ### Changed
 
+- `phargus` plugin (`0.2.0`): updated the pinned runtime contract from `@pharn-dev/phargus` `0.1.0` (`>=0.1.0 <0.2.0`) to `0.3.1` (`v0.3.1`, commit `0780f447d6fe8be5a354b72908c4d58de9812723`, accepted range `>=0.3.1 <0.4.0`, CORE-612):
+  - Runtime helpers (`src/phargus/runtime/`): validated all seven subpath exports (adding `./pharn`), reported new `phargus.config.json` keys (`outputMaxBytes`, `spanBuffer`, `errorMessages`) in `doctor`, replaced removed `createWindowAggregator` with `createCollector` + `subscribe` in `rules`, instantiated `createFileSink` and `createWebhookSink` in `collect --sinks`, parsed and summarized `header`, `error` (`uncaught`/`rejection`/`handled`), `suspendedMs`, `dropped.errors`, `aborted`/`parentSpanId` spans, and window `backpressure.hotspots` / `errors` / `commit` / `suspended`.
+  - Knowledge references and skills: documented `npx phargus serve` CLI, `.json`-only config (`PHARGUS_CONFIG`), file rotation (`PHARGUS_OUTPUT_MAX_BYTES`) and Node `--permission` grants, `PHARGUS_SPAN_BUFFER`, `PHARGUS_ERROR_MESSAGES`, `PHARGUS_COMMIT`, 16-character dashboard auth token on non-loopback `allowedHosts` and `/login#token=`, `captureError()` and opt-in serverless Next.js error reporting (`@pharn-dev/phargus/pharn`), 10 ms subtracted event-loop baseline, `sampleHeapSpaces()` API, bidirectional `diffHeapSnapshots`, adjacent-only `forWindows` gap resets, and sink factory activation.
 - Repository (no plugin version change): the root `npm test` also runs the
   `src/phargus` unit tests (`src/phargus/test/*.test.mjs`).
 - `pharn-ci` evals (no plugin version change): the graders match the act, not a

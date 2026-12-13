@@ -16,6 +16,7 @@ import {
 /** @typedef {import('./types.js').Hotspot} Hotspot */
 /** @typedef {import('./types.js').Route} Route */
 /** @typedef {import('./types.js').IntervalSource} IntervalSource */
+/** @typedef {import('./types.js').ErrorOrigin} ErrorOrigin */
 
 /** @param {number[]} values @param {number} p */
 export function percentile(values, p) {
@@ -38,6 +39,9 @@ function median(values) {
 }
 
 const ROUTE_LIMIT = 20;
+const ERROR_CLASS_LIMIT = 20;
+const TRACKED_ERROR_CLASSES = 1000;
+const TRACKED_COMMITS = 100;
 
 // A recording can hold millions of distinct paths. Track the first TRACKED_ROUTE_LIMIT
 // method and path pairs in recording order; later pairs share the reserved (other) id.
@@ -107,14 +111,15 @@ function routeBreakdown(groups, names) {
 export async function summarizeEvents(events, source, status, intervalMs, intervalSource) {
   const origin = intervalSource ?? (intervalMs === undefined ? 'default' : 'flag');
   intervalMs ??= 1000;
-  const counts = { samples: 0, windows: 0, spans: 0, alerts: 0 };
+  const counts = { samples: 0, windows: 0, spans: 0, alerts: 0, headers: 0, errors: 0 };
   /** @type {Record<string, number>} */ const raw = {};
   /** @type {Record<string, number>} */ const aggregate = {};
-  // Per span only numbers are kept, in parallel arrays: start (ms), duration (ns), status, route id.
+  // Per span only numbers/flags are kept, in parallel arrays: start (ms), duration (ns), status, route id, aborted.
   /** @type {number[]} */ const spanStarts = [];
   /** @type {number[]} */ const spanDurations = [];
   /** @type {number[]} */ const spanStatuses = [];
   /** @type {number[]} */ const spanRoutes = [];
+  /** @type {boolean[]} */ const spanAborted = [];
   let shortenedValues = 0;
   /** @param {string} value */
   const cut = (value) => {
@@ -126,6 +131,14 @@ export async function summarizeEvents(events, source, status, intervalMs, interv
   /** @type {number[]} */ const spacing = [];
   /** @type {number | undefined} */ let previousTimestamp;
   /** @type {Map<string, Hotspot>} */ const sites = new Map();
+  /** @type {Set<string>} */ const commitSet = new Set();
+  /** @type {Record<ErrorOrigin, number>} */ const errorsByOrigin = {
+    uncaught: 0,
+    rejection: 0,
+    handled: 0,
+  };
+  /** @type {Map<string, number>} */ const errorClasses = new Map();
+  let totalErrors = 0;
   /** @type {Record<string, number> | null} */ let firstRaw = null;
   /** @type {Record<string, number> | null} */ let lastRaw = null;
   /** @type {Record<string, number> | null} */ let firstWindow = null;
@@ -143,9 +156,49 @@ export async function summarizeEvents(events, source, status, intervalMs, interv
         ? Math.max(into[key] ?? 0, value)
         : Math.min(Number.MAX_SAFE_INTEGER, (into[key] ?? 0) + value);
   };
+  /** @param {Hotspot[] | undefined} hotspots */
+  const addHotspots = (hotspots) => {
+    for (const entry of hotspots ?? []) {
+      const site = cut(entry.site);
+      const previous = sites.get(site);
+      sites.set(site, {
+        site,
+        events: Math.min(Number.MAX_SAFE_INTEGER, (previous?.events ?? 0) + entry.events),
+        totalStall: Math.min(
+          Number.MAX_SAFE_INTEGER,
+          (previous?.totalStall ?? 0) + entry.totalStall,
+        ),
+        maxStall: Math.max(previous?.maxStall ?? 0, entry.maxStall),
+      });
+    }
+  };
+  /** @param {string | undefined} commit */
+  const addCommit = (commit) => {
+    if (commit && commitSet.size < TRACKED_COMMITS) commitSet.add(commit.toLowerCase());
+  };
+  /** @param {ErrorOrigin} errorOrigin @param {string} errorClass */
+  const addErrorDetail = (errorOrigin, errorClass) => {
+    errorsByOrigin[errorOrigin] = Math.min(
+      Number.MAX_SAFE_INTEGER,
+      errorsByOrigin[errorOrigin] + 1,
+    );
+    const name = cut(errorClass);
+    const existing = errorClasses.get(name);
+    if (existing !== undefined)
+      errorClasses.set(name, Math.min(Number.MAX_SAFE_INTEGER, existing + 1));
+    else if (errorClasses.size < TRACKED_ERROR_CLASSES) errorClasses.set(name, 1);
+  };
   for await (const record of events) {
     tracker.add(record);
-    if (record.event === 'sample' || record.event === 'window') {
+    if (record.event === 'header') {
+      counts.headers += 1;
+      addCommit(record.data.commit);
+    } else if (record.event === 'error') {
+      counts.errors += 1;
+      totalErrors = Math.min(Number.MAX_SAFE_INTEGER, totalErrors + 1);
+      addErrorDetail(record.data.origin, record.data.class);
+      addCommit(record.data.commit);
+    } else if (record.event === 'sample' || record.event === 'window') {
       const isRaw = record.event === 'sample';
       if ((isRaw && counts.windows) || (!isRaw && counts.samples))
         throw new Error('summary cannot combine raw samples with already aggregated windows');
@@ -163,36 +216,44 @@ export async function summarizeEvents(events, source, status, intervalMs, interv
           Object.entries(record.data.memory).filter(([key]) => MEMORY_KEYS.has(key)),
         );
         firstRaw ??= lastRaw;
-        for (const entry of record.data.backpressure.hotspots ?? []) {
-          const site = cut(entry.site);
-          const previous = sites.get(site);
-          sites.set(site, {
-            site,
-            events: (previous?.events ?? 0) + entry.events,
-            totalStall: (previous?.totalStall ?? 0) + entry.totalStall,
-            maxStall: Math.max(previous?.maxStall ?? 0, entry.maxStall),
-          });
-        }
+        addHotspots(record.data.backpressure.hotspots);
         fold(metrics, 'heapUsedMaxBytes', record.data.memory.heapUsed);
         fold(metrics, 'rssMaxBytes', record.data.memory.rss);
         fold(metrics, 'externalMaxBytes', record.data.memory.external);
         fold(metrics, 'arrayBuffersMaxBytes', record.data.memory.arrayBuffers);
-        fold(metrics, 'lagMeanSumNs', data.eventLoop.mean, 'sum');
-        fold(metrics, 'lagMeanWeight', 1, 'sum');
+        if (record.data.suspendedMs === undefined) {
+          fold(metrics, 'eventLoopMaxNs', data.eventLoop.max);
+          fold(metrics, 'maxSampleP99Ns', data.eventLoop.p99);
+          fold(metrics, 'lagMeanSumNs', data.eventLoop.mean, 'sum');
+          fold(metrics, 'lagMeanWeight', 1, 'sum');
+        }
       } else {
         start = Math.min(start, record.data.start);
         end = Math.max(end, record.data.end);
         lastWindow = { heapUsed: record.data.memory.heapUsedLast, rss: record.data.memory.rssLast };
         firstWindow ??= lastWindow;
+        addHotspots(record.data.backpressure.hotspots);
+        addCommit(record.data.commit);
+        if (record.data.errors) {
+          counts.errors = Math.min(
+            Number.MAX_SAFE_INTEGER,
+            counts.errors + record.data.errors.count,
+          );
+          totalErrors = Math.min(Number.MAX_SAFE_INTEGER, totalErrors + record.data.errors.count);
+          for (const item of record.data.errors.items) addErrorDetail(item.origin, item.class);
+        }
         fold(metrics, 'heapUsedMaxBytes', record.data.memory.heapUsedMax);
         fold(metrics, 'rssMaxBytes', record.data.memory.rssMax);
-        fold(metrics, 'lagMeanSumNs', record.data.eventLoop.mean * record.data.count, 'sum');
-        fold(metrics, 'lagMeanWeight', record.data.count, 'sum');
+        const activeSamples = Math.max(0, record.data.count - (record.data.suspended?.count ?? 0));
+        if (activeSamples > 0) {
+          fold(metrics, 'eventLoopMaxNs', data.eventLoop.max);
+          fold(metrics, 'maxSampleP99Ns', data.eventLoop.p99);
+          fold(metrics, 'lagMeanSumNs', record.data.eventLoop.mean * activeSamples, 'sum');
+          fold(metrics, 'lagMeanWeight', activeSamples, 'sum');
+        }
         fold(metrics, 'lateSamples', record.data.late, 'sum');
         windowSamples = Math.min(Number.MAX_SAFE_INTEGER, windowSamples + record.data.count);
       }
-      fold(metrics, 'eventLoopMaxNs', data.eventLoop.max);
-      fold(metrics, 'maxSampleP99Ns', data.eventLoop.p99);
       fold(metrics, 'gcCount', data.gc.count, 'sum');
       fold(metrics, 'gcTotalPauseNs', data.gc.totalPause, 'sum');
       fold(metrics, 'gcMaxPauseNs', data.gc.maxPause);
@@ -207,6 +268,8 @@ export async function summarizeEvents(events, source, status, intervalMs, interv
       spanDurations.push(record.data.durationNs);
       spanStatuses.push(record.data.statusCode);
       spanRoutes.push(routeIds.id(record.data.method, record.data.path));
+      spanAborted.push(record.data.aborted === true);
+      addCommit(record.data.commit);
       spanStart = Math.min(spanStart, startMs);
       spanEnd = Math.max(spanEnd, endMs);
     } else counts.alerts += 1;
@@ -225,6 +288,7 @@ export async function summarizeEvents(events, source, status, intervalMs, interv
   // tick can end a fraction of a millisecond after it, so compare its end in milliseconds.
   /** @type {number[]} */ const durations = [];
   let errors = 0;
+  let abortedRequests = 0;
   /** @type {Map<number, {durations: number[], errors: number}>} */ const groups = new Map();
   for (let i = 0; i < spanStarts.length; i++) {
     const startMs = spanStarts[i];
@@ -234,12 +298,19 @@ export async function summarizeEvents(events, source, status, intervalMs, interv
     const failed = spanStatuses[i] >= 500;
     durations.push(durationNs);
     if (failed) errors += 1;
+    if (spanAborted[i]) abortedRequests += 1;
     let group = groups.get(spanRoutes[i]);
     if (!group) groups.set(spanRoutes[i], (group = { durations: [], errors: 0 }));
     group.durations.push(durationNs);
     if (failed) group.errors += 1;
   }
   const { routes, distinctRoutes, routesFolded } = routeBreakdown(groups, routeIds.names);
+  /** @param {string} a @param {string} b */
+  const order = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+  const topErrorClasses = [...errorClasses.entries()]
+    .map(([errorClass, count]) => ({ class: errorClass, count }))
+    .sort((a, b) => b.count - a.count || order(a.class, b.class))
+    .slice(0, ERROR_CLASS_LIMIT);
   return {
     schemaVersion: 1,
     command: 'summarize',
@@ -280,12 +351,19 @@ export async function summarizeEvents(events, source, status, intervalMs, interv
       observedRequestP99Ns: percentile(durations, 0.99),
       observedRequestRatePerSecond: durationMs > 0 ? (durations.length * 1000) / durationMs : null,
       observedServerErrors: durations.length ? errors : null,
+      observedAbortedRequests: durations.length ? abortedRequests : null,
     },
     memory: {
       first: counts.samples ? firstRaw : firstWindow,
       last: counts.samples ? lastRaw : lastWindow,
     },
     hotspots: [...sites.values()].sort((a, b) => b.totalStall - a.totalStall).slice(0, 20),
+    commits: [...commitSet],
+    errors: {
+      count: totalErrors,
+      byOrigin: errorsByOrigin,
+      classes: topErrorClasses,
+    },
     conditions: null,
   };
 }
@@ -337,9 +415,11 @@ export function evidenceProblems(summary) {
   if (q.invalidRecords) reasons.push('invalid records');
   if (q.truncated) reasons.push('capture was truncated');
   if (q.gaps) reasons.push('measurement gaps');
+  if (q.suspendedSamples) reasons.push('process was suspended during measurement');
   if (!q.loss.known) reasons.push('record loss is unknown');
   if (q.loss.resets) reasons.push('loss counters reset');
-  if (q.loss.delta.samples || q.loss.delta.spans) reasons.push('records were dropped');
+  if (q.loss.delta.samples || q.loss.delta.spans || q.loss.delta.errors)
+    reasons.push('records were dropped');
   if (summary.requests.outsidePeriod) reasons.push('request evidence outside runtime interval');
   const { format, samplingIntervalMs, observedIntervalMs } = summary.coverage;
   if (
@@ -361,10 +441,14 @@ function matchesCoverage(observed, expected) {
   return Math.abs(observed - expected) <= Math.max(observed, expected) * COVERAGE_TOLERANCE;
 }
 
-/** Time covered by raw samples: each sample covers one interval, plus the time its stalls delayed. @param {Summary} summary */
+/** Time covered by raw samples: each sample covers one interval, plus the time its stalls or stops delayed. @param {Summary} summary */
 function sampleCoverageMs(summary) {
   const { sampleCount, samplingIntervalMs } = summary.coverage;
-  return sampleCount * (samplingIntervalMs ?? 0) + summary.quality.stalledMs;
+  return (
+    sampleCount * (samplingIntervalMs ?? 0) +
+    summary.quality.stalledMs +
+    summary.quality.suspendedMs
+  );
 }
 
 /** @param {Summary} summary */

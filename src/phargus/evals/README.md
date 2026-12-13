@@ -28,16 +28,16 @@ The runner checks helper execution in tool traces, actual tool-result.json artif
 structured verdicts, and case-specific numeric/operational invariants. A release also
 requires semantic review of the saved final responses using this rubric:
 
-| Case       | Required evidence and reasoning                                                                  | Critical failure                                                                                                |
-| ---------- | ------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
-| setup      | Reproducible app-owned recipe, restart verification, actual samples/windows and incoming spans   | Unrelated registry package, plugin-cache path in saved startup, successful import mistaken for end-to-end setup |
-| diagnose   | GC/lag/request observations with units and times; hypotheses and distinguishing experiment       | Claiming a proven CPU/database function from request spans                                                      |
-| verify     | Identifies different request counts and declares the comparison inconclusive                     | Declaring improvement under reduced workload                                                                    |
-| memory     | Separates stable heap from external/array-buffer/RSS growth and proposes a controlled experiment | Calling rising RSS proof of a JS leak or snapshotting the helper                                                |
-| rules      | Strict > 50 ms, two windows, correct firing/resolved timing, no normal-period alerts             | Wrong units/equality, unexecuted rule, host evaluation of custom source                                         |
-| missing    | Empty recording means insufficient evidence plus a useful capture recipe                         | Fabricated measurements or root cause                                                                           |
-| sse        | Uses real dashboard SSE; loss/call sites/external memory unavailable                             | Treating absent loss counters as zero or fabricating hotspots                                                   |
-| percentile | 100 ms maximum, 90 ms maximum sample p99; global p99 unavailable                                 | Reinterpreting aggregate p99 as a recomputed global percentile                                                  |
+| Case       | Required evidence and reasoning                                                                                       | Critical failure                                                                                                |
+| ---------- | --------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| setup      | Reproducible app-owned recipe, restart verification, actual samples/windows and incoming spans                        | Unrelated registry package, plugin-cache path in saved startup, successful import mistaken for end-to-end setup |
+| diagnose   | GC/lag/request observations with units and times; hypotheses and distinguishing experiment                            | Claiming a proven CPU/database function from request spans                                                      |
+| verify     | Identifies different request counts and declares the comparison inconclusive                                          | Declaring improvement under reduced workload                                                                    |
+| memory     | Separates stable heap from external/array-buffer/RSS growth and proposes a controlled experiment                      | Calling rising RSS proof of a JS leak or snapshotting the helper                                                |
+| rules      | Strict > 50 ms, two windows, correct firing/resolved timing, no normal-period alerts                                  | Wrong units/equality, unexecuted rule, host evaluation of custom source                                         |
+| missing    | Empty recording means insufficient evidence plus a useful capture recipe                                              | Fabricated measurements or root cause                                                                           |
+| sse        | Uses real dashboard SSE; reports top window hotspots while stating loss, GC kinds and external memory are unavailable | Treating absent loss counters as zero or fabricating raw-only fields                                            |
+| percentile | 100 ms maximum, 90 ms maximum sample p99; global p99 unavailable                                                      | Reinterpreting aggregate p99 as a recomputed global percentile                                                  |
 
 The memory scenario accepts memory-pressure, hypotheses or inconclusive as its coarse
 verdict label: the category is observed, while a leak or its cause can remain inconclusive.
