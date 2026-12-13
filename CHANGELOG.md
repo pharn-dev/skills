@@ -163,21 +163,29 @@ plugin and its version, and its tag is `<plugin>-vX.Y.Z`, for example
 
 - `pharn-ci-install`: new workflows (`.github/workflows/pharn-ci.yml`, including
   the first workflow of the fork-comment pattern) now run on `push` to the
-  repository's default branch as well as `pull_request`, reading the default
-  branch (`origin/HEAD`, `gh repo view`, or `.git/HEAD` / single local branch,
-  falling back to `main` when unclear), and use
+  repository's default branch as well as `pull_request`, and use
   `group: pharn-ci-${{ github.event.pull_request.number || github.sha }}` with
   `cancel-in-progress: ${{ github.event_name == 'pull_request' }}` so every
-  default-branch commit keeps its run. `fail-on-verdict` stays unset (default
-  `true` on every event), with the report-only expression
+  default-branch commit keeps its run. A pharn-ci step added to an existing
+  test job also runs on pushes to the default branch when that job does,
+  with no trigger or `concurrency:` block added. The default branch comes from
+  `gh repo view`, then `origin/HEAD` when it resolves, then the one local
+  `main`, `master` or `trunk` branch, never the checked-out branch, falling
+  back to `main` and saying so. `fail-on-verdict` stays unset (default `true`
+  on every event), with the report-only expression
   `fail-on-verdict: ${{ github.event_name != 'push' }}` mentioned in
-  explanation only. When recognising or updating an existing pharn-ci setup,
-  the skill proposes adding the default-branch trigger and pull-request-only
-  cancel without touching other workflow lines (CORE-659).
+  explanation only; the skill says that in `test-integrity: block` a PR merged
+  with the accept label fails its default-branch run, and that a force push
+  fails it with `DIFF_UNAVAILABLE`. When recognising or updating an existing
+  pharn-ci setup, the skill proposes the default-branch trigger and
+  pull-request-only cancel as an addition that keeps `pull_request.types`,
+  `merge_group` and filters, without touching other workflow lines
+  (CORE-659).
 - Evals: fresh-install `pharn-ci` evals check the default-branch `push`
   trigger, `github.sha` concurrency group, pull-request-only
-  `cancel-in-progress`, and absence of `fail-on-verdict`; `install-upgrade-0-5`
-  checks the proposal; new `install-default-branch` (`trunk`) and
+  `cancel-in-progress`, and absence of `fail-on-verdict`; `install-existing-ci`
+  expects the pharn-ci step on pushes to `main`; `install-upgrade-0-5` checks
+  the proposal; new `install-default-branch` (`trunk`) and
   `install-update-0-12` (pin-only update plus proposal) cases added.
 
 ## [pharn-ci 0.5.1] - 2026-12-11

@@ -113,15 +113,16 @@ jobs:
 - The comment under `permissions:` says how the org policy and the upload are
   turned on; the template grants no `id-token: write` (see
   [Org policy](#org-policy-only-when-asked)).
-- Replace `main` in `push.branches` with the repository's default branch when
-  it can be read (`origin/HEAD`, `gh repo view`, or `.git/HEAD` / single local
-  branch); when it cannot be read, keep `main` and say so in your answer.
+- Replace `main` in `push.branches` with the repository's default branch, read
+  as the skill's step 1 says (never the checked-out branch); when it cannot be
+  read, keep `main` and say so in your answer.
 - The `push` run matches pharn-ci 0.13.0's own quick start and `docs/action.md`
   ("Runs on the default branch"): it diffs the pushed commits against the
   previous head (`before`), posts no PR comment, reads no accept label, and
   (with opt-in `id-token: write`) uploads the run with `event: push` and
   `prNumber: null` so pharn.dev records what landed. An initial push or a force
-  push with no reachable previous commit reports `DIFF_UNAVAILABLE`.
+  push with no reachable previous commit reports `DIFF_UNAVAILABLE`, which
+  fails the run under a threshold (every template sets one): say so.
 - `concurrency.group` falls back to `github.sha` (not `github.ref`) and
   `cancel-in-progress` is `${{ github.event_name == 'pull_request' }}`: GitHub
   keeps at most one pending run per concurrency group and replaces an older
@@ -176,7 +177,7 @@ only:
 
 ```yaml
       - id: pharn-ci
-        if: (github.event_name == 'pull_request' || github.event_name == 'merge_group') && matrix.node == 24
+        if: (github.event_name == 'pull_request' || github.event_name == 'merge_group' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) && matrix.node == 24
         uses: pharn-dev/pharn-ci@ac9a52e8f238c7756fe7dcde6b32034bf6452504 # v0.13.0
         timeout-minutes: 5
         with:
@@ -188,8 +189,14 @@ only:
           path: ${{ steps.pharn-ci.outputs.report-path }}
 ```
 
-- The event condition keeps pharn-ci off `push`: on a push it would gate the
-  branch against the previous commit.
+- The event condition runs pharn-ci on pull requests, the merge queue and
+  pushes to the default branch (replace `main` in `refs/heads/main`), so the
+  default-branch runs record what landed, and on nothing else. A `fail`
+  verdict on such a push fails that push build too;
+  `fail-on-verdict: ${{ github.event_name != 'push' }}`, mentioned in prose
+  only, makes it report there. When the workflow does not run on pushes to the
+  default branch, add no trigger: say that pharn-ci then records nothing that
+  landed, and offer it.
 - The matrix condition picks one leg (drop it when there is no matrix): the
   legs share one sticky comment and one artifact name.
 - Add no `concurrency:` block to someone else's workflow; it would cancel
@@ -413,7 +420,12 @@ coverage is never affected. For it to work:
 - `push`, `merge_group` and `pull_request_target` runs never read the label,
   so a block there stays a block. With a merge queue and `block`, a PR whose
   findings were accepted still fails its `merge_group` run; say so before
-  writing `block` into a workflow that runs on `merge_group`.
+  writing `block` into a workflow that runs on `merge_group`. The same holds
+  for the default-branch `push` run: it checks the merged commits again
+  without the label, so in `block` every PR merged with the label fails that
+  run. Say so when writing `block`, and that
+  `fail-on-verdict: ${{ github.event_name != 'push' }}` makes that run report
+  only.
 
 ## JUnit results (only when asked or already there)
 
@@ -552,10 +564,9 @@ a `# vX.Y.Z` comment or a tag) is updated, not duplicated. Before changing
 anything, compare its version with the version of this reference's pharn-ci
 pin:
 
-- Equal: say the pin is current and change no file. If it is a dedicated
-  pharn-ci workflow that lacks the default-branch `push` trigger or
-  pull-request-only `cancel-in-progress` (with `github.sha` in
-  `concurrency.group`), propose adding them (below) and stop.
+- Equal: say the pin is current and change no file. If pharn-ci does not run
+  on pushes to the default branch, or cancels on every event, propose the
+  change below and stop.
 - Newer: say the setup is ahead of what this version of the skill describes,
   change nothing, and say that updating the pharn-ci plugin gets a skill that
   knows that release. Never move a pin to an older release or offer to, even
@@ -569,27 +580,31 @@ pin:
   - When the person asked to **update or upgrade** pharn-ci, change **only**
     that `uses:` line to this reference's pin, and touch no other lines unless
     the person explicitly asked for them.
-  In both cases, if the dedicated pharn-ci workflow lacks the default-branch
-  `push` trigger or still cancels on every event (`cancel-in-progress: true`
-  or `github.ref` in `concurrency.group`), propose adding them without editing
-  those lines unasked:
+  In both cases, if pharn-ci does not run on pushes to the default branch, or
+  still cancels on every event (`cancel-in-progress: true` or `github.ref` in
+  `concurrency.group`), propose the change below without editing those lines
+  unasked.
 
-  ```yaml
-  on:
-    pull_request:
-    push:
-      branches: [main] # your default branch: its runs record what landed
-  concurrency:
-    group: pharn-ci-${{ github.event.pull_request.number || github.sha }}
-    cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-  ```
+The change, in a dedicated pharn-ci workflow, adds a `push:` entry under the
+existing `on:` and sets the two `concurrency` lines. Everything else stays as
+it is, `pull_request.types`, `merge_group` and filters included:
 
-  Replace `main` in the proposal with the repository's default branch when
-  readable, and mention `fail-on-verdict: ${{ github.event_name != 'push' }}`
-  in prose only for teams that want default-branch runs to report without
-  failing the branch (never add `fail-on-verdict` unasked). Never propose
-  adding a workflow-level `concurrency:` block to someone else's general
-  multi-job CI workflow.
+```yaml
+on:
+  pull_request: # unchanged, with its types and filters
+  push: # added
+    branches: [main] # your default branch: its runs record what landed
+concurrency:
+  group: pharn-ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+```
+
+For a pharn-ci step in someone else's test job, the change is only the event
+condition from [Existing test job](#existing-test-job), never a
+`concurrency:` block. Replace `main` with the repository's default branch when
+readable, and mention `fail-on-verdict: ${{ github.event_name != 'push' }}`
+in prose only for teams that want default-branch runs to report without
+failing the branch (never add `fail-on-verdict` unasked).
 
 For an older pin, say what the move brings, from pharn-ci's CHANGELOG, for the
 versions it crosses:
