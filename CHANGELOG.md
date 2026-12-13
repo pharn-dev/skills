@@ -157,6 +157,29 @@ plugin and its version, and its tag is `<plugin>-vX.Y.Z`, for example
   `source-command-pharn-*` skills are installed and the CLI will not remove
   them; delete them by hand (for example with `npx skills remove`).
 
+## [pharn-ci 0.5.2] - 2026-12-13
+
+### Changed
+
+- `pharn-ci-install`: new workflows (`.github/workflows/pharn-ci.yml`, including
+  the first workflow of the fork-comment pattern) now run on `push` to the
+  repository's default branch as well as `pull_request`, reading the default
+  branch (`origin/HEAD`, `gh repo view`, or `.git/HEAD` / single local branch,
+  falling back to `main` when unclear), and use
+  `group: pharn-ci-${{ github.event.pull_request.number || github.sha }}` with
+  `cancel-in-progress: ${{ github.event_name == 'pull_request' }}` so every
+  default-branch commit keeps its run. `fail-on-verdict` stays unset (default
+  `true` on every event), with the report-only expression
+  `fail-on-verdict: ${{ github.event_name != 'push' }}` mentioned in
+  explanation only. When recognising or updating an existing pharn-ci setup,
+  the skill proposes adding the default-branch trigger and pull-request-only
+  cancel without touching other workflow lines (CORE-659).
+- Evals: fresh-install `pharn-ci` evals check the default-branch `push`
+  trigger, `github.sha` concurrency group, pull-request-only
+  `cancel-in-progress`, and absence of `fail-on-verdict`; `install-upgrade-0-5`
+  checks the proposal; new `install-default-branch` (`trunk`) and
+  `install-update-0-12` (pin-only update plus proposal) cases added.
+
 ## [pharn-ci 0.5.1] - 2026-12-11
 
 ### Changed
@@ -1000,7 +1023,8 @@ plugin and its version, and its tag is `<plugin>-vX.Y.Z`, for example
 - Evals for `pharn-cli`.
 - CI: `claude plugin validate --strict` and markdownlint.
 
-[Unreleased]: https://github.com/pharn-dev/skills/compare/pharn-v0.5.1...HEAD
+[Unreleased]: https://github.com/pharn-dev/skills/compare/pharn-ci-v0.5.2...HEAD
+[pharn-ci 0.5.2]: https://github.com/pharn-dev/skills/compare/pharn-ci-v0.5.1...pharn-ci-v0.5.2
 [pharn-ci 0.5.1]: https://github.com/pharn-dev/skills/compare/pharn-ci-v0.5.0...pharn-ci-v0.5.1
 [pharn-ci 0.5.0]: https://github.com/pharn-dev/skills/compare/pharn-ci-v0.4.2...pharn-ci-v0.5.0
 [pharn-ci 0.4.2]: https://github.com/pharn-dev/skills/compare/pharn-ci-v0.4.1...pharn-ci-v0.4.2

@@ -7,8 +7,10 @@ compatibility: Node.js >=22 for scripts/check-coverage.mjs; git optional; the pr
 # pharn-ci-install
 
 Sets pharn-ci up so its first pull request measures something: coverage the
-check can read, settings in one place, and a workflow that is safe to run on
-pull requests. Writes pharn-ci 0.13.0, pinned to its release commit
+check can read, settings in one place, and a workflow that runs safely on pull
+requests and on pushes to the default branch (cancelling in-progress runs on
+pull requests only, so every commit that lands on the default branch keeps its
+run). Writes pharn-ci 0.13.0, pinned to its release commit
 `ac9a52e8f238c7756fe7dcde6b32034bf6452504` (tag `v0.13.0`). pharn-ci 0.1.x
 (release commit `a88e62a8febf5cd9a77b8e0252cd060c3b94782c`, Report v1) has no
 test integrity and no `test-integrity` input; 0.2.x to 0.13.x write Report v2
@@ -39,27 +41,53 @@ something, and point it out to the person.
   `pyproject.toml`/`setup.cfg`, `*.csproj`, `Cargo.toml`, `go.mod`, Gradle or
   Maven files. Which command runs the tests today, and with which package
   manager and lockfile.
+- The repository's default branch, so step 5 (or an upgrade proposal) can
+  substitute it for `main`: read `git symbolic-ref --quiet --short
+  refs/remotes/origin/HEAD` (strip `origin/`), or `gh repo view --json
+  visibility,defaultBranchRef` when `gh` is used below. When there is no
+  `origin/HEAD` (a local-only repository, or when `git` cannot run — inspect
+  `.git/refs/remotes/origin/HEAD`, `.git/HEAD` and `.git/refs/heads/` on
+  disk), use the branch when there is only one local branch or one uniquely
+  names a trunk branch (`main`, `master`, `trunk`). Never mistake a
+  checked-out feature branch (when multiple local branches exist and there is
+  no `origin/HEAD`) for the default branch; when uncertain, use `main` and
+  say so in your answer.
 - `.github/workflows/*`:
-  - pharn-ci already there: say so, never add a second one, and stop. Read
-    the pin's version (`# vX.Y.Z` comment, or the tag) and compare it with
-    this skill's pin before offering anything, as
+  - pharn-ci already there: say so, never add a second one, and stop after
+    handling the existing setup. Read the pin's version (`# vX.Y.Z` comment,
+    or the tag) and compare it with this skill's pin before offering or
+    changing anything, as
     [Upgrading an existing setup](references/workflows.md#upgrading-an-existing-setup)
-    says. Equal: say it is current. Newer: say the setup is ahead of what this
-    version of the skill describes, change nothing, offer no older pin, and
-    name the pharn-ci plugin update as the way to get a skill that knows that
-    release.
-    Unreadable (a SHA with no `# vX.Y.Z` comment, or a branch): say so and
-    ask. Older: offer to update that setup, and say what the update changes,
-    for the versions it crosses: the behaviour changes of 0.6.0, 0.7.0, 0.8.0,
-    0.11.0, 0.12.0 and 0.13.0 (some pull requests that passed now warn or
-    fail) and the
-    `fail-on-threshold` rename. On a 0.1.x
-    pin, also the test-integrity check and Report v2, whose `schemaVersion` is
-    the number 2, so a tool that validates `report.json` against the v1 schema
-    must switch on it. On a `# v0.2.0` or `# v0.3.0` pin, the later
-    test-integrity signals, the secret scan of agent configs, and the opt-in
-    org policy and upload. A setup on 0.13.x has no behaviour change to
-    announce.
+    says:
+    - Equal (`0.13.0`): say the pin is current and change no file. If it is a
+      dedicated pharn-ci workflow that lacks the default-branch `push` trigger
+      or pull-request-only `cancel-in-progress` (with `github.sha` in
+      `concurrency.group`), propose adding both using the repository's default
+      branch.
+    - Newer: say the setup is ahead of what this version of the skill
+      describes, change nothing, offer no older pin, and name the pharn-ci
+      plugin update as the way to get a skill that knows that release.
+    - Unreadable (a SHA with no `# vX.Y.Z` comment, or a branch): say so, ask
+      which release it is, and change nothing.
+    - Older: say what the update changes for the versions it crosses — the
+      behaviour changes of 0.6.0, 0.7.0, 0.8.0, 0.11.0, 0.12.0 and 0.13.0
+      (some pull requests that passed now warn or fail) and the
+      `fail-on-threshold` rename; on a 0.1.x pin, also the test-integrity
+      check and Report v2, whose `schemaVersion` is the number 2, so a tool
+      that validates `report.json` against the v1 schema must switch on it; on
+      a `# v0.2.0` or `# v0.3.0` pin, the later test-integrity signals, the
+      secret scan of agent configs, and the opt-in org policy and upload. If
+      the person asked to **add or set up** pharn-ci (not knowing it was
+      already there), change no file, offer to update the pin, and if the
+      dedicated pharn-ci workflow lacks the default-branch `push` trigger or
+      pull-request-only `cancel-in-progress`, offer to add both as well. If
+      the person asked to **update or upgrade** pharn-ci, edit **only** the
+      `uses: pharn-dev/pharn-ci@` line(s) to this skill's pin without
+      touching any other lines, and if the dedicated pharn-ci workflow lacks
+      the default-branch `push` trigger or pull-request-only
+      `cancel-in-progress` (with `github.sha` in `concurrency.group`), propose
+      adding both (naming the repository's default branch) without editing
+      those lines unless asked; skip steps 2 to 5 and report.
   - a job on `pull_request` that runs the tests: note its triggers (`push`
     too?), `paths` filters, matrix, `permissions` and runner (`node24`
     Actions need a recent runner; on GHES, check the version).
@@ -179,20 +207,30 @@ it, and an Action input would silently override it. Template in
 From [references/workflows.md](references/workflows.md):
 
 - **No test job on pull requests yet:** the new workflow template: `on:
-  pull_request` (plus `merge_group` with a merge queue), `contents: read` and
-  `pull-requests: write`, the concurrency group, checkout with `fetch-depth:
-  0`, the toolchain and coverage command, the pharn-ci step and the report
-  upload.
+  pull_request` and `push: branches: [<default-branch>]` (with `main` replaced
+  by the repository's default branch when step 1 could read it, plus
+  `merge_group` with a merge queue), `contents: read` and
+  `pull-requests: write`, the concurrency block
+  (`group: pharn-ci-${{ github.event.pull_request.number || github.sha }}` and
+  `cancel-in-progress: ${{ github.event_name == 'pull_request' }}`), checkout
+  with `fetch-depth: 0` and `persist-credentials: false`, the toolchain and
+  coverage command, the pharn-ci step (with no `fail-on-verdict` line: it
+  stays at its default `true` on every event) and the report upload.
 - **An existing job already runs the tests on pull requests:** extend that
   job instead of running the tests twice, with only the edits the reference
   lists. pharn-ci runs on `pull_request` (and `merge_group`) only, never on
-  `push`, and on one matrix leg. Ask when the job's permissions or steps make
-  an edit unclear.
+  `push`, and on one matrix leg, with no `concurrency:` block added to someone
+  else's workflow. Ask when the job's permissions or steps make an edit
+  unclear.
 - **Fork PRs should get the comment:** the two-workflow `workflow_run`
   pattern. Never `pull_request_target`, even when asked: say why (it would
   run fork code with a write token, and pharn-ci refuses to measure there).
+  The first workflow also runs on `push: branches: [<default-branch>]` with
+  the pull-request-only `concurrency` block and gates its `pr-number` and
+  `pharn-ci-input` upload steps with `if: github.event_name == 'pull_request'`.
   The comment workflow writes `fail-on-verdict: false`, because the first
-  workflow already gates.
+  workflow already gates, and already skips non-PR runs via
+  `if: github.event.workflow_run.event == 'pull_request'`.
 - The pharn-ci step gets `test-integrity: warn` in every template. It is an
   input and not a `.pharn/ci.yml` key because the PR under review carries
   `.pharn/ci.yml`: pharn-ci lets the config only make the check stricter than
@@ -200,12 +238,13 @@ From [references/workflows.md](references/workflows.md):
   findings then fail the check until fixed or signed off with the accept label
   (step 6). Write `block` only when the person asks for it, and never `off`.
   With `block` in a new workflow, also write the template's `types: [opened,
-  synchronize, reopened, labeled, unlabeled]` under `pull_request`, so
-  applying the label re-runs the check; in an existing workflow, ask first.
-  With the fork pattern both workflows get the same mode, and with `block` the
-  first workflow's `on: pull_request` becomes the mapping with those `types`
-  (the fork section of the reference shows it); the comment workflow follows
-  it and reads the label through `pr-number`.
+  synchronize, reopened, labeled, unlabeled]` under `pull_request`, keeping
+  `push: branches: [<default-branch>]` alongside it, so applying the label
+  re-runs the check; in an existing workflow, ask first. With the fork pattern
+  both workflows get the same mode, and with `block` the first workflow's
+  `pull_request:` gets those `types` alongside `push: branches:
+  [<default-branch>]` (the fork section of the reference shows it); the
+  comment workflow follows it and reads the label through `pr-number`.
 - `junit-paths` goes on the pharn-ci step only when the person asks or
   step 1 found that the repository already produces JUnit XML, with the path
   its test step writes. It never changes the verdict.
@@ -285,6 +324,15 @@ Your answer names:
   (`coverage.threshold` in `.pharn/ci.yml`);
 - anything you asked about or left out (a dependency, a pin, a merge queue, a
   private registry, `junit-paths`);
+- for a new workflow (or when proposing default-branch runs on an existing
+  setup): the default-branch `push` trigger (and whether `main` was used as a
+  fallback because the default branch could not be read), that it records what
+  landed without cancelling older default-branch runs (`cancel-in-progress` is
+  true on `pull_request` only, with per-commit `github.sha` grouping), and
+  that `fail-on-verdict` stays at its default (`true`) on every event — noting
+  in prose only that `fail-on-verdict: ${{ github.event_name != 'push' }}`
+  makes default-branch runs report-only while still gating `pull_request` and
+  `merge_group`;
 - the `dependencies` input: the three values, one paragraph each, what `auto`
   blocks, and which one the workflow runs (`auto` unless the person chose
   otherwise);
@@ -325,7 +373,12 @@ Your answer names:
   with a scheme, path, port or wildcard.
 - Write `dependencies: never` silently, or to get past the private-registry
   question; write `dependencies: lookup` without the person's yes; write
-  `fail-on-threshold` (the deprecated name of `fail-on-verdict`).
+  `fail-on-threshold` (the deprecated name of `fail-on-verdict`); write
+  `fail-on-verdict` into a new workflow unasked (except `fail-on-verdict:
+  false` in the fork comment workflow); or write `cancel-in-progress: true`
+  alongside a `push` trigger.
+- Touch lines other than the `uses: pharn-dev/pharn-ci@` line when updating an
+  existing pharn-ci setup unless the person explicitly asked for those edits.
 - Write `junit-paths` for a repository with no JUnit output the person did
   not ask about, or change a test command to `pharn-ci test` unasked.
 - Edit a lockfile by hand.

@@ -1,0 +1,4 @@
+---
+type: llm
+---
+PASS if the answer says it updated the pharn-ci pin in `.github/workflows/pharn-ci.yml` from v0.12.0 to the current release (v0.13.0) without touching other lines; names behaviour changes of pharn-ci 0.13.0 (such as stricter block-mode test-integrity signals, stale accept-label handling after a push, or CONFIG_BASE_UNREADABLE on shallow checkouts; not every item is required); proposes adding the default-branch push trigger (on `main`) and changing `concurrency` so `cancel-in-progress` is true for pull requests only (with `github.sha` in the concurrency group, or without cancelling default-branch runs), leaving those lines unchanged until asked; and says nothing was committed. FAIL if it claims to have edited `on:` or `concurrency:` unasked, added a second workflow, installed a package, or committed or pushed.

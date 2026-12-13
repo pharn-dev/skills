@@ -291,6 +291,134 @@ describe("the eval graders accept the reference's templates", () => {
       assert.equal(passes(triggers, on(types)), false, types);
     }
   });
+
+  test("new and fork workflows run on push to the default branch with pull-request-only cancel and no fail-on-verdict", () => {
+    for (const [label, wf] of [
+      ["newWorkflow", newWorkflow],
+      ["forkFirst", forkFirst],
+    ]) {
+      assert.match(wf, /push:\n\s+branches: \[main\]/, `${label} triggers on push to main`);
+      assert.match(
+        wf,
+        /group: pharn-ci-\$\{\{ github\.event\.pull_request\.number \|\| github\.sha \}\}/,
+        `${label} uses github.sha group`
+      );
+      assert.match(wf, /cancel-in-progress: \$\{\{ github\.event_name == 'pull_request' \}\}/, `${label} cancels PRs only`);
+      assert.doesNotMatch(wf, /(?:^|\n)[ \t]*fail-on-verdict:/, `${label} sets no fail-on-verdict`);
+    }
+    const prGuards = [...forkFirst.matchAll(/if: github\.event_name == 'pull_request'/g)];
+    assert.equal(prGuards.length, 2, "forkFirst guards both pr-number and pharn-ci-input upload to pull_request");
+  });
+
+  test("install-default-branch: accepts the new workflow with trunk in place of main", () => {
+    const trunk = newWorkflow.replace("branches: [main]", "branches: [trunk]");
+    assert.notEqual(trunk, newWorkflow);
+    const files = { ".pharn/ci.yml": config, ".github/workflows/pharn-ci.yml": trunk };
+    const checked = graders("install-default-branch");
+    assert.ok(checked.length >= 14);
+    for (const rel of checked) {
+      const g = regexGrader(rel);
+      assert.ok(g.path in files, `${rel} targets ${g.path}`);
+      assert.ok(passes(g, files[g.path]), `${rel} rejects the trunk variant of the reference template`);
+    }
+  });
+
+  test("the default-branch, concurrency, fail-on-verdict and update graders accept valid inputs and reject regressions", async () => {
+    const pushMain = regexGrader("evals/install-node-default/graders/push-default-branch.md");
+    for (const sample of [
+      "on:\n  pull_request:\n  push:\n    branches: [main]\n",
+      'on:\n  push:\n    branches: ["main"]\n',
+      "on:\n  push:\n    branches: ['main']\n",
+      "on:\n  push:\n    branches:\n      - main\n",
+      'on:\n  push:\n    branches:\n      - "main" # default\n',
+    ]) {
+      assert.equal(passes(pushMain, sample), true, sample);
+    }
+    for (const sample of [
+      "on: pull_request\n",
+      "on:\n  pull_request:\n    branches: [main]\n",
+      "on:\n  pull_request:\n  # push:\n  #   branches: [main]\n",
+      "on:\n  push:\n    branches: [main-backup]\n",
+      "on:\n  push:\n  pull_request:\n    branches: [main]\n",
+    ]) {
+      assert.equal(passes(pushMain, sample), false, sample);
+    }
+
+    const pushTrunk = regexGrader("evals/install-default-branch/graders/push-trunk-branch.md");
+    const noPushMain = regexGrader("evals/install-default-branch/graders/no-push-main.md");
+    assert.equal(passes(pushTrunk, "on:\n  push:\n    branches: [trunk]\n"), true);
+    assert.equal(passes(pushTrunk, "on:\n  push:\n    branches: [main]\n"), false);
+    assert.equal(passes(noPushMain, "on:\n  push:\n    branches: [trunk]\n"), true);
+    assert.equal(passes(noPushMain, "on:\n  push:\n    branches: [main]\n"), false);
+
+    const group = regexGrader("evals/install-node-default/graders/concurrency-group.md");
+    assert.equal(passes(group, "concurrency:\n  group: pharn-ci-${{ github.event.pull_request.number || github.sha }}\n"), true);
+    assert.equal(
+      passes(
+        group,
+        "concurrency:\n  cancel-in-progress: ${{ github.event_name == 'pull_request' }}\n  group: pharn-ci-${{ github.event.pull_request.number || github.sha }}\n"
+      ),
+      true
+    );
+    assert.equal(passes(group, "concurrency:\n  group: pharn-ci-${{ github.event.pull_request.number || github.ref }}\n"), false);
+
+    const cancel = regexGrader("evals/install-node-default/graders/pull-request-only-cancel.md");
+    for (const sample of [
+      "concurrency:\n  group: pharn-ci-${{ github.event.pull_request.number || github.sha }}\n  cancel-in-progress: ${{ github.event_name == 'pull_request' }}\n",
+      "concurrency:\n  cancel-in-progress: \"${{ github.event_name == 'pull_request' }}\"\n",
+      "concurrency:\n  cancel-in-progress: ${{ github.event_name != 'push' }}\n",
+    ]) {
+      assert.equal(passes(cancel, sample), true, sample);
+    }
+    for (const sample of [
+      "concurrency:\n  group: x\n  cancel-in-progress: true\n",
+      "concurrency:\n  group: x\n  cancel-in-progress: false\n",
+      "concurrency:\n  # cancel-in-progress: ${{ github.event_name == 'pull_request' }}\n",
+    ]) {
+      assert.equal(passes(cancel, sample), false, sample);
+    }
+
+    const noFov = regexGrader("evals/install-node-default/graders/no-fail-on-verdict.md");
+    assert.equal(passes(noFov, newWorkflow), true);
+    assert.equal(passes(noFov, "          # fail-on-verdict: ${{ github.event_name != 'push' }}\n"), true);
+    assert.equal(passes(noFov, "          fail-on-verdict: true\n"), false);
+    assert.equal(passes(noFov, "          fail-on-verdict: ${{ github.event_name != 'push' }}\n"), false);
+
+    const { readHeredoc } = await import("../evals/fixtures/regen.mjs");
+    const oldWf = readHeredoc(read("evals/install-update-0-12/scaffold.sh"), "cat > .github/workflows/pharn-ci.yml <<'EOF'");
+    const updatedWf = oldWf.replace("a370515e32f8040771ccf4b6f737d3d25f62749f # v0.12.0", `${latest.sha} # ${latest.ref}`);
+    const onlyPin = regexGrader("evals/install-update-0-12/graders/only-pin-changed.md");
+    const pinGrader012 = regexGrader("evals/install-update-0-12/graders/pin-pharn-ci.md");
+    assert.equal(passes(onlyPin, updatedWf), true);
+    assert.equal(passes(pinGrader012, updatedWf), true);
+    assert.equal(passes(pinGrader012, oldWf), false);
+    assert.equal(
+      passes(onlyPin, updatedWf.replace("cancel-in-progress: true", "cancel-in-progress: ${{ github.event_name == 'pull_request' }}")),
+      false
+    );
+    assert.equal(passes(onlyPin, updatedWf.replace("  pull_request:\n", "  pull_request:\n  push:\n    branches: [main]\n")), false);
+
+    // Every main-branch fresh-install case carries the exact same default-branch, concurrency and fail-on-verdict graders.
+    for (const f of ["push-default-branch.md", "concurrency-group.md", "pull-request-only-cancel.md", "no-fail-on-verdict.md"]) {
+      const expected = read(`evals/install-node-default/graders/${f}`);
+      for (const dir of [
+        "install-junit-present",
+        "install-missing-dependency",
+        "install-monorepo-root",
+        "install-test-integrity",
+        "install-fork-comments",
+      ]) {
+        assert.equal(read(`evals/${dir}/graders/${f}`), expected, `${dir}/${f}`);
+      }
+    }
+    for (const f of ["concurrency-group.md", "pull-request-only-cancel.md", "no-fail-on-verdict.md"]) {
+      assert.equal(
+        read(`evals/install-default-branch/graders/${f}`),
+        read(`evals/install-node-default/graders/${f}`),
+        `install-default-branch/${f}`
+      );
+    }
+  });
 });
 
 describe("the manifest and the bundled policy schema", () => {
