@@ -217,14 +217,24 @@ test('allowed structured logs are logs; malformed Phargus records stay invalid',
     for (const shaped of [
       { eventLoop: {} },
       { type: 'span' },
-      { type: 'header' },
+      { type: 'header', pid: -1 },
+      { type: 'header', commitIgnored: 1 },
       { type: 'error', timestamp: 1000 },
+      { type: 'error', origin: 'handled' },
+      { type: 'error', frames: [] },
       { start: 1 },
       { ruleId: 'r' },
       { event: 'window', data: {} },
     ])
       assert.equal(classifyLine(JSON.stringify(shaped)).kind, 'invalid');
-    for (const log of [{ event: 'login', data: {} }, { start: 'now' }, [1]])
+    for (const log of [
+      { event: 'login', data: {} },
+      { start: 'now' },
+      [1],
+      // Application logs use "error" and "header" as types too.
+      { type: 'error', msg: 'database unavailable', origin: 'db' },
+      { type: 'header', title: 'Welcome' },
+    ])
       assert.equal(classifyLine(JSON.stringify(log)).kind, 'log');
   });
 });
@@ -273,6 +283,7 @@ test('summarizes 0.3.x header, error, suspendedMs, dropped.errors, aborted spans
   assert.equal(summary.counts.errors, 2);
   assert.deepEqual(summary.commits, ['abcdef012345']);
   assert.equal(summary.errors.count, 2);
+  assert.equal(summary.errors.itemized, 2);
   assert.deepEqual(summary.errors.byOrigin, { uncaught: 1, rejection: 0, handled: 1 });
   assert.deepEqual(summary.errors.classes, [
     { class: 'RangeError', count: 1 },
@@ -328,8 +339,68 @@ test('summarizes 0.3.x header, error, suspendedMs, dropped.errors, aborted spans
   assert.deepEqual(winSummary.commits, ['deadbeef']);
   assert.equal(winSummary.counts.errors, 3);
   assert.equal(winSummary.errors.count, 3);
+  assert.equal(winSummary.errors.itemized, 1);
   assert.equal(winSummary.errors.byOrigin.rejection, 1);
   assert.equal(winSummary.quality.suspendedSamples, 1);
   assert.equal(winSummary.quality.suspendedMs, 2500);
   assert.equal(winSummary.metrics.eventLoopMeanNs, 10_000_000);
+});
+
+test('window dropped counters add observed loss, never make loss known, and skip errors-only windows', async () => {
+  /** @param {number} start @param {import('../runtime/types.js').LossCounters} dropped @param {number} [count] */
+  const lossy = (start, dropped, count = 1) => ({ ...window(start), count, dropped });
+  async function* events() {
+    // An errors-only window reports zero counters it never read; the next window's counters
+    // are historical, not loss within this recording.
+    for (const data of [
+      lossy(0, { samples: 0, spans: 0 }, 0),
+      lossy(1000, { samples: 5, spans: 1 }),
+      lossy(2000, { samples: 7, spans: 1, errors: 2 }),
+      lossy(3000, { samples: 1, spans: 0 }),
+    ]) {
+      const record = parseRecord(data);
+      assert(record, 'expected a valid window');
+      yield record;
+    }
+  }
+  const summary = await summarizeEvents(events(), 'windows', quality());
+  assert.equal(summary.quality.loss.known, false);
+  assert.equal(summary.quality.loss.initial, null);
+  // 5 -> 7 adds 2 samples and 2 errors; 7 -> 1 is a reset that restarts from 0 (1 sample).
+  assert.deepEqual(summary.quality.loss.delta, { samples: 3, spans: 0, errors: 2 });
+  assert.equal(summary.quality.loss.resets, 1);
+  assert(evidenceProblems(summary).includes('records were dropped'));
+});
+
+test('errors-only windows leave memory alone and window error breakdowns are itemized', async () => {
+  const item = {
+    timestamp: 500,
+    origin: /** @type {const} */ ('handled'),
+    class: 'TypeError',
+    frames: [{ file: '/app/handler.js', line: 42, column: 7 }],
+    signature: 'sig',
+  };
+  const errorsOnly = {
+    ...window(0),
+    count: 0,
+    eventLoop: { max: 0, p99: 0, mean: 0 },
+    memory: { heapUsedLast: 0, heapUsedMax: 0, rssLast: 0, rssMax: 0 },
+    gc: { count: 0, totalPause: 0, maxPause: 0 },
+    backpressure: { events: 0, totalStall: 0, maxStall: 0 },
+    errors: { count: 15, items: Array.from({ length: 10 }, () => item) },
+  };
+  async function* events() {
+    for (const data of [errorsOnly, window(1000), window(2000)]) {
+      const record = parseRecord(data);
+      assert(record, 'expected a valid window');
+      yield record;
+    }
+  }
+  const summary = await summarizeEvents(events(), 'windows', quality());
+  assert.deepEqual(summary.memory.first, { heapUsed: 1024, rss: 8192 });
+  assert.deepEqual(summary.memory.last, { heapUsed: 1024, rss: 8192 });
+  assert.equal(summary.errors.count, 15);
+  assert.equal(summary.errors.itemized, 10);
+  assert.equal(summary.errors.byOrigin.handled, 10);
+  assert.deepEqual(summary.errors.classes, [{ class: 'TypeError', count: 10 }]);
 });

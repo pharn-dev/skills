@@ -21,8 +21,9 @@ has no CPU profiler or outgoing dependency spans.
 - Request duration rises without lag (or `observedAbortedRequests` rises): examine
   application-level waiting, client timeouts and downstream dependencies; request-level
   spans cannot divide the wait into database/network components.
-- Errors (`counts.errors`, `errors.byOrigin`, `errors.classes`, `window.errors`):
-  correlate error `traceId` with slow, 5xx or aborted HTTP spans, inspect `signature`
+- Errors (`counts.errors`, `errors.byOrigin`, `errors.classes`, `window.errors`): from
+  windows, origins and classes cover only `errors.itemized` of `errors.count` (the first 10
+  per window), so read them as a partial breakdown when the two differ. Correlate error `traceId` with slow, 5xx or aborted HTTP spans, inspect `signature`
   and `signatureFlags` (which flag unstable/unmapped frames), and note `commits` from
   header/window records. If frames are unmapped minified positions, point the collector
   at `--repo-root` (`createErrorFrameSymbolizer`) to map them through source maps.

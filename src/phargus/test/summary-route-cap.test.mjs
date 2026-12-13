@@ -165,6 +165,7 @@ test('AC-4: a 50-pair summary is byte-identical to phargus 0.1.1 apart from addi
   assert.deepEqual(commits, []);
   assert.deepEqual(errors, {
     count: 0,
+    itemized: 0,
     byOrigin: { uncaught: 0, rejection: 0, handled: 0 },
     classes: [],
   });

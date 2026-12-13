@@ -13,10 +13,26 @@ import { resolvePhargus } from './upstream.mjs';
 /** @typedef {import('./types.js').Span} Span */
 /** @typedef {import('./types.js').ErrorRecord} ErrorRecord */
 
-/** @param {string} path @param {AbortSignal} signal */
-async function* tail(path, signal) {
-  const handle = await open(path, 'r');
-  const identity = await handle.stat();
+/** @param {string} path */
+async function statIfPresent(path) {
+  try {
+    return await stat(path);
+  } catch (error) {
+    if (/** @type {NodeJS.ErrnoException} */ (error).code === 'ENOENT') return undefined;
+    throw error;
+  }
+}
+
+/**
+ * Follow `path` across the agent's own rotation, which renames a full file to `<file>.1` and
+ * opens a new `<file>` between lines: the open handle finishes the renamed file, then reading
+ * continues from the start of the new one. A file that shrinks in place (truncation), or a second
+ * rotation before the renamed file was read, would lose records, so either one fails.
+ * @param {string} path @param {AbortSignal} signal
+ */
+export async function* tail(path, signal) {
+  let handle = await open(path, 'r');
+  let identity = (await handle.stat()).ino;
   let position = 0;
   // One scratch buffer for the whole tail. Reuse is safe because the only consumer, lines(),
   // decodes each yielded chunk synchronously (StringDecoder copies any partial character)
@@ -24,19 +40,30 @@ async function* tail(path, signal) {
   const buffer = Buffer.alloc(64 * 1024);
   try {
     while (!signal.aborted) {
-      const current = await stat(path);
-      if (current.ino !== identity.ino || current.size < position)
-        throw new Error('NDJSON input was rotated or truncated; start a new collection');
       const { bytesRead } = await handle.read(buffer, 0, buffer.length, position);
       if (bytesRead) {
         position += bytesRead;
         yield buffer.subarray(0, bytesRead);
-      } else {
-        try {
-          await sleep(100, undefined, { signal });
-        } catch (error) {
-          if (!signal.aborted) throw error;
-        }
+        continue;
+      }
+      // Between the agent's rename and its open, the path is briefly missing.
+      const current = await statIfPresent(path);
+      if (current && current.ino !== identity) {
+        if ((await statIfPresent(path + '.1'))?.ino !== identity)
+          throw new Error('NDJSON input rotated again before it was read; start a new collection');
+        const next = await open(path, 'r');
+        await handle.close();
+        handle = next;
+        identity = (await handle.stat()).ino;
+        position = 0;
+        continue;
+      }
+      if (current && current.size < position)
+        throw new Error('NDJSON input was truncated; start a new collection');
+      try {
+        await sleep(100, undefined, { signal });
+      } catch (error) {
+        if (!signal.aborted) throw error;
       }
     }
   } finally {
@@ -151,11 +178,21 @@ export async function collect(options) {
     process.stderr.write(JSON.stringify({ event: 'sink-error', message: error.message }) + '\n');
   };
   const alertSinks = sinkConfigs ? buildSinks(sinkConfigs, collectorApi, onSinkError) : undefined;
+  // Records the collector skipped: other-process (a second pid on the stream, such as a restart
+  // appending to the file or workers sharing it), malformed or foreign. They are not in the
+  // windows, so the run reports them, and stderr says so the first time each reason occurs.
+  /** @type {Record<import('./types.js').IgnoredReason, number>} */
+  const ignoredRecords = { 'other-process': 0, malformed: 0, foreign: 0 };
   const collector = collectorApi.createCollector({
     windowMs: options.windowMs ?? 1000,
     capacity: options.capacity ?? 300,
     alerts,
     ...(alertSinks ? { sinks: alertSinks, onSinkError } : {}),
+    onIgnored(_record, reason) {
+      if (!ignoredRecords[reason])
+        process.stderr.write(JSON.stringify({ event: 'records-ignored', reason }) + '\n');
+      ignoredRecords[reason] = Math.min(Number.MAX_SAFE_INTEGER, ignoredRecords[reason] + 1);
+    },
   });
   // Arm the timer and abort listener only right before the region whose finally clears them;
   // createCollector can still throw (for example on invalid alert rules).
@@ -214,6 +251,7 @@ export async function collect(options) {
       alerts: collector.alerts.snapshot().length,
       sinks: sinkConfigs ? describeSinks(sinkConfigs) : [],
       sinkErrors,
+      ignoredRecords,
       allowedHosts: options.allowedHosts ?? [],
       quality: status,
     };
@@ -265,7 +303,14 @@ export async function readWindows(
   if (windows.length && sampleCount)
     throw new Error('rule replay cannot combine raw samples with already aggregated windows');
   if (sampleCount) {
-    const collector = api.createCollector({ windowMs, capacity: 1 });
+    /** @type {Partial<Record<import('./types.js').IgnoredReason, number>>} */ const ignored = {};
+    const collector = api.createCollector({
+      windowMs,
+      capacity: 1,
+      onIgnored(_record, reason) {
+        ignored[reason] = (ignored[reason] ?? 0) + 1;
+      },
+    });
     const unsubscribe = collector.subscribe({
       window(window) {
         windows.push(window);
@@ -281,6 +326,16 @@ export async function readWindows(
       unsubscribe();
       await collector.close();
     }
+    // The collector follows the first pid it sees and skips the rest: windows built from part of
+    // the input would replay rules over evidence that is silently incomplete.
+    const skipped = Object.entries(ignored);
+    if (skipped.length)
+      throw new Error(
+        'rule replay requires records the collector uses: it skipped ' +
+          skipped.map(([reason, count]) => count + ' ' + reason).join(', ') +
+          ' (other-process means more than one pid, such as a restart appending to the file;' +
+          ' replay one process at a time)',
+      );
   }
   if (!windows.length) throw new Error('no windows available for rule replay');
   return windows;

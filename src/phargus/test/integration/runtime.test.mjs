@@ -663,6 +663,29 @@ test('a clean recording keeps collect and rules results, and rules adds a clean 
   });
 });
 
+test('a restart appending to the file is reported by collect and refused by rules', async () => {
+  const base = past();
+  /** @type {unknown[]} */ const records = [{ type: 'header', pid: 1 }];
+  for (let i = 1; i <= 3; i += 1) records.push(sample(base + i * 1000, { pid: 1 }));
+  // The restarted process writes its own header and samples to the same file.
+  records.push({ type: 'header', pid: 2 });
+  for (let i = 4; i <= 6; i += 1) records.push(sample(base + i * 1000, { pid: 2 }));
+  const file = join(scratch, 'restart.ndjson');
+  await writeFile(file, ndjson(records));
+  const collected = await collect({ project, file, durationMs: 200, port: 0 });
+  assert.deepEqual(collected.ignoredRecords, { 'other-process': 4, malformed: 0, foreign: 0 });
+  assert.equal(collected.windows, 3);
+  const rules = join(scratch, 'restart-alerts.json');
+  await writeFile(
+    rules,
+    JSON.stringify([{ id: 'lag', metric: 'eventLoop.max', comparison: '>', threshold: 1 }]),
+  );
+  await assert.rejects(
+    replayRules({ project, file, mode: 'alerts', rules }),
+    /it skipped 4 other-process/,
+  );
+});
+
 test('real 0.3.1 PHARGUS_COMMIT header, captureError and webhook sink work end to end', async () => {
   const file = join(scratch, 'agent-commit-error.ndjson');
   const app = join(project, 'app-error.mjs');

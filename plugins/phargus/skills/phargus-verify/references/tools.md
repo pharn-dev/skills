@@ -37,13 +37,17 @@ A leading UTF-8 byte order mark is ignored. A line over 1 MiB counts as one inva
 and reading continues after it; SSE responses have a 64 MiB cap. --allow-logs allows
 unrelated log lines, including JSON logs such as winston or pino lines, while continuing to
 report malformed Phargus records: a JSON object with a numeric timestamp or start, an object
-eventLoop, type "header", "span" or "error", a string ruleId or a Phargus event envelope,
-and recognizable truncated Phargus JSON. A capture manifest whose quality.invalidRecords or
+eventLoop, type "span", type "header" with a numeric pid or commitIgnored, type "error" with
+an agent origin (uncaught, rejection, handled) or a frames array, a string ruleId or a Phargus
+event envelope, and recognizable truncated Phargus JSON. A log line whose only Phargus-like
+field is type "error" or "header" is a log. A capture manifest whose quality.invalidRecords or
 quality.ignoredLogs is not a non-negative integer is refused.
 Collection fails on corrupt data in both file and --follow modes.
 Invalid records are not zeros. rules buffers its input, so replay keeps a 10,000-event
 default that rules --max-events raises. rules does not apply --allow-logs, and its refusal
-names the cause: invalid lines, or the event cap (raise it with --max-events).
+names the cause: invalid lines, the event cap (raise it with --max-events), or raw records
+the collector skipped (other-process when the file holds more than one pid, such as a
+restart appending to it, malformed or foreign); replay one process at a time.
 
 Summarize and compare need no installed Phargus. doctor, collect, heap and rules load
 the target application's tested Phargus installation. Every result is JSON with
@@ -78,7 +82,8 @@ also checks them against the declared duration and sampling interval. Record rev
 labels too to explain the intended change. Summaries reject mixed sample/window input,
 align request metrics with runtime coverage, fold hotspots from both raw samples and
 collector windows, and report observed commits, error counts/origins/classes and
-observedAbortedRequests; requests reports excluded spans and their separate overall period.
+observedAbortedRequests (errors.byOrigin and errors.classes cover errors.itemized of
+errors.count: every raw error line, but only the first 10 a window lists); requests reports excluded spans and their separate overall period.
 requests.routes lists up to 20 method+path entries (count, p50Ns, p99Ns, maxNs,
 serverErrors) from the same selected spans, ordered by count then p99Ns;
 requests.distinctRoutes counts the selected pairs, so truncation is visible. Past 10,000
@@ -93,6 +98,12 @@ loads a JSON array of file/webhook alert sink configs and instantiates Phargus s
 factories (stdout is refused). --allowed-host NAME, repeatable, lets the dashboard answer a
 proxy's Host name (non-loopback names require a >=16-character token via --token-env).
 The result lists sink types/names, sinkErrors and allowedHosts, never sink paths or URLs.
+ignoredRecords counts records the collector skipped by reason (other-process, malformed,
+foreign); they are missing from the windows, and stderr has a records-ignored event the
+first time each reason occurs. The collector follows the first pid on the stream, so a
+restart appending to the followed file shows as other-process: restart collect with it.
 Its quality reports gaps, stalled samples, suspended samples and loss as summarize does,
-over the records read before the run stopped. Rotation/truncation requires starting a fresh
-collection.
+over the records read before the run stopped. --follow continues across the agent's
+rotation: it finishes the renamed `<file>.1`, then reads the new file from its start. A
+truncated file, or a second rotation before the renamed file was read, ends the run with an
+error; start a fresh collection.

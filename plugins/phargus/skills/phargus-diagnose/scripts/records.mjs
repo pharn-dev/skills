@@ -296,7 +296,9 @@ const recordKinds = ['header', 'sample', 'window', 'span', 'error', 'alert'];
 
 /**
  * True when a JSON object carries a Phargus field with the type Phargus writes. A string
- * timestamp or an unrelated "type" belongs to an ordinary structured log.
+ * timestamp or an unrelated "type" belongs to an ordinary structured log: `type: "error"` or
+ * `type: "header"` counts only with a field the agent writes on that line, since application
+ * logs use both values.
  * @param {unknown} raw
  */
 function phargusShaped(raw) {
@@ -305,8 +307,10 @@ function phargusShaped(raw) {
     (typeof raw.timestamp === 'number' ||
       object(raw.eventLoop) ||
       raw.type === 'span' ||
-      raw.type === 'header' ||
-      raw.type === 'error' ||
+      (raw.type === 'header' &&
+        (typeof raw.pid === 'number' || typeof raw.commitIgnored === 'number')) ||
+      (raw.type === 'error' &&
+        (ERROR_ORIGINS.has(String(raw.origin)) || Array.isArray(raw.frames))) ||
       typeof raw.start === 'number' ||
       typeof raw.ruleId === 'string' ||
       (recordKinds.includes(String(raw.event)) && object(raw.data)))
@@ -406,14 +410,49 @@ export function samplingInterval(explicit, conditions, recorded) {
 /**
  * A raw sample that is late but explained by its own eventLoop.max is stalled, not a gap;
  * a resumed sample carrying suspendedMs was stopped externally and counts as suspended.
+ * Increases in the cumulative `dropped` counters of consecutive samples, or of consecutive
+ * windows with samples (a window carries its last sample's counters), add to the loss delta. Only raw
+ * samples can make loss known: a window reports 0 for a counter its samples did not carry.
  * @param {Quality} status @param {number} intervalMs
  */
 export function qualityTracker(status, intervalMs) {
   /** @type {LossCounters | undefined} */ let previousLoss;
+  /** @type {LossCounters | undefined} */ let previousWindowLoss;
   /** @type {number | undefined} */ let previousSample;
   /** @type {number | undefined} */ let previousWindowEnd;
   let samples = 0;
   let withLoss = 0;
+  /**
+   * Add the increase from `previous` to `dropped`; after a counter reset the producer restarted
+   * from 0, so its current counters are all records dropped since the restart.
+   * @param {LossCounters | undefined} previous @param {LossCounters} dropped
+   */
+  const addLoss = (previous, dropped) => {
+    if (!previous) return;
+    const prevErrors = previous.errors ?? 0;
+    const currErrors = dropped.errors ?? 0;
+    const reset =
+      dropped.samples < previous.samples ||
+      dropped.spans < previous.spans ||
+      currErrors < prevErrors;
+    if (reset) status.loss.resets += 1;
+    const base = reset ? { samples: 0, spans: 0 } : previous;
+    status.loss.delta.samples = Math.min(
+      Number.MAX_SAFE_INTEGER,
+      status.loss.delta.samples + dropped.samples - base.samples,
+    );
+    status.loss.delta.spans = Math.min(
+      Number.MAX_SAFE_INTEGER,
+      status.loss.delta.spans + dropped.spans - base.spans,
+    );
+    if (dropped.errors !== undefined || status.loss.delta.errors !== undefined) {
+      const baseErrors = reset ? 0 : prevErrors;
+      status.loss.delta.errors = Math.min(
+        Number.MAX_SAFE_INTEGER,
+        (status.loss.delta.errors ?? 0) + currErrors - baseErrors,
+      );
+    }
+  };
   return {
     /** @param {Event} record */
     add(record) {
@@ -443,39 +482,19 @@ export function qualityTracker(status, intervalMs) {
         if (dropped) {
           withLoss += 1;
           status.loss.initial ??= { ...dropped };
-          if (previousLoss) {
-            // After a counter reset the producer restarted from 0, so its current counters are
-            // all records dropped since the restart.
-            const prevErrors = previousLoss.errors ?? 0;
-            const currErrors = dropped.errors ?? 0;
-            const reset =
-              dropped.samples < previousLoss.samples ||
-              dropped.spans < previousLoss.spans ||
-              currErrors < prevErrors;
-            if (reset) status.loss.resets += 1;
-            const base = reset ? { samples: 0, spans: 0 } : previousLoss;
-            status.loss.delta.samples = Math.min(
-              Number.MAX_SAFE_INTEGER,
-              status.loss.delta.samples + dropped.samples - base.samples,
-            );
-            status.loss.delta.spans = Math.min(
-              Number.MAX_SAFE_INTEGER,
-              status.loss.delta.spans + dropped.spans - base.spans,
-            );
-            if (dropped.errors !== undefined || status.loss.delta.errors !== undefined) {
-              const baseErrors = reset ? 0 : prevErrors;
-              status.loss.delta.errors = Math.min(
-                Number.MAX_SAFE_INTEGER,
-                (status.loss.delta.errors ?? 0) + currErrors - baseErrors,
-              );
-            }
-          }
+          addLoss(previousLoss, dropped);
           previousLoss = dropped;
         }
       } else if (record.event === 'window') {
         if (previousWindowEnd !== undefined && record.data.start !== previousWindowEnd)
           status.gaps += 1;
         previousWindowEnd = record.data.end;
+        // An errors-only window (count 0, opened by an error before any sample) has no sample
+        // to take counters from, so its zeros are not the agent's counters.
+        if (record.data.dropped && record.data.count > 0) {
+          addLoss(previousWindowLoss, record.data.dropped);
+          previousWindowLoss = record.data.dropped;
+        }
         if (record.data.suspended) {
           status.suspendedSamples = Math.min(
             Number.MAX_SAFE_INTEGER,

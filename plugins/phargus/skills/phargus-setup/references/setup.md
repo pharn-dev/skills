@@ -59,7 +59,9 @@ The agent does not launch a dashboard. Two collector paths are supported:
    entire bundled scripts directory to an application-owned location such as
    .phargus/tools, preserving sibling modules, and add an npm script invoking it. Use
    this path when tailing a dedicated file with structured JSON verification or
-   configuring file/webhook alert sinks via --rules and --sinks. Never leave an absolute
+   configuring file/webhook alert sinks via --rules and --sinks. --follow keeps reading
+   across the agent's rotation (it finishes `<file>.1`, then reads the new file); a
+   truncated file stops the run. Never leave an absolute
    path to a user's skill/plugin cache in the start command. Keep transient captures out
    of version control.
 

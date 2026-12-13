@@ -136,6 +136,8 @@ export type Route = {
 };
 export type ErrorSummary = {
   count: number;
+  /** Errors byOrigin and classes describe; below count when windows listed only their first 10. */
+  itemized: number;
   byOrigin: Record<ErrorOrigin, number>;
   classes: { class: string; count: number }[];
 };
@@ -213,6 +215,7 @@ export type Collector = {
   consume(source: AsyncIterable<HeaderRecord | Sample | Span | ErrorRecord>): Promise<void>;
   close(): Promise<void>;
 };
+export type IgnoredReason = 'foreign' | 'malformed' | 'other-process';
 export type CollectorModule = {
   createCollector(options: {
     windowMs: number;
@@ -220,6 +223,7 @@ export type CollectorModule = {
     alerts?: Rule[];
     sinks?: AlertSink[];
     onSinkError?: (error: Error) => void;
+    onIgnored?: (record: unknown, reason: IgnoredReason) => void;
   }): Collector;
   createFileSink(options: {
     path: string;

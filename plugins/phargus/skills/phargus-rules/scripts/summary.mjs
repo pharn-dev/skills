@@ -139,6 +139,9 @@ export async function summarizeEvents(events, source, status, intervalMs, interv
   };
   /** @type {Map<string, number>} */ const errorClasses = new Map();
   let totalErrors = 0;
+  // Errors whose origin and class were seen: every raw error line, but only the items a window
+  // lists (its first 10), so byOrigin and classes describe `itemized` of `count` errors.
+  let itemizedErrors = 0;
   /** @type {Record<string, number> | null} */ let firstRaw = null;
   /** @type {Record<string, number> | null} */ let lastRaw = null;
   /** @type {Record<string, number> | null} */ let firstWindow = null;
@@ -178,6 +181,7 @@ export async function summarizeEvents(events, source, status, intervalMs, interv
   };
   /** @param {ErrorOrigin} errorOrigin @param {string} errorClass */
   const addErrorDetail = (errorOrigin, errorClass) => {
+    itemizedErrors = Math.min(Number.MAX_SAFE_INTEGER, itemizedErrors + 1);
     errorsByOrigin[errorOrigin] = Math.min(
       Number.MAX_SAFE_INTEGER,
       errorsByOrigin[errorOrigin] + 1,
@@ -230,8 +234,15 @@ export async function summarizeEvents(events, source, status, intervalMs, interv
       } else {
         start = Math.min(start, record.data.start);
         end = Math.max(end, record.data.end);
-        lastWindow = { heapUsed: record.data.memory.heapUsedLast, rss: record.data.memory.rssLast };
-        firstWindow ??= lastWindow;
+        // An errors-only window (count 0, opened by an error before any sample) reports zeros
+        // for memory it never measured.
+        if (record.data.count > 0) {
+          lastWindow = {
+            heapUsed: record.data.memory.heapUsedLast,
+            rss: record.data.memory.rssLast,
+          };
+          firstWindow ??= lastWindow;
+        }
         addHotspots(record.data.backpressure.hotspots);
         addCommit(record.data.commit);
         if (record.data.errors) {
@@ -361,6 +372,7 @@ export async function summarizeEvents(events, source, status, intervalMs, interv
     commits: [...commitSet],
     errors: {
       count: totalErrors,
+      itemized: itemizedErrors,
       byOrigin: errorsByOrigin,
       classes: topErrorClasses,
     },

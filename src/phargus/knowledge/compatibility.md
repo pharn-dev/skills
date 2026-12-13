@@ -32,8 +32,9 @@ importing it in a helper does not attach to another PID.
   createErrorFrameSymbolizer({ repoRoot }), mapErrorFramesInProcess,
   addNextServerSourceMapsToTraces.
 - Plugin runner: createPluginRunner(), loadRulesDirectory(dir), runRules(runner, rules, windows).
-- Pharn (opt-in): createPharnClient, reportNextError. Nothing connects to pharn.dev unless
-  the user supplies PHARGUS_PHARN_KEY (or an explicit key).
+- Pharn (opt-in): createPharnExporter (a collector listener), createPharnSender,
+  buildPharnPayload, reportNextError. Nothing connects to pharn.dev unless the user supplies
+  PHARGUS_PHARN_KEY (or an explicit key).
 
 The agent never starts a server and never opens network connections. There is no snapshot,
 profiler or metrics REST API. The dashboard offers GET /events (SSE), not an MCP endpoint.
