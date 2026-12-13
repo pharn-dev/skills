@@ -157,6 +157,37 @@ plugin and its version, and its tag is `<plugin>-vX.Y.Z`, for example
   `source-command-pharn-*` skills are installed and the CLI will not remove
   them; delete them by hand (for example with `npx skills remove`).
 
+## [pharn-ci 0.5.2] - 2026-12-13
+
+### Changed
+
+- `pharn-ci-install`: new workflows (`.github/workflows/pharn-ci.yml`, including
+  the first workflow of the fork-comment pattern) now run on `push` to the
+  repository's default branch as well as `pull_request`, and use
+  `group: pharn-ci-${{ github.event.pull_request.number || github.sha }}` with
+  `cancel-in-progress: ${{ github.event_name == 'pull_request' }}` so every
+  default-branch commit keeps its run. A pharn-ci step added to an existing
+  test job also runs on pushes to the default branch when that job does,
+  with no trigger or `concurrency:` block added. The default branch comes from
+  `gh repo view`, then `origin/HEAD` when it resolves, then the one local
+  `main`, `master` or `trunk` branch, never the checked-out branch, falling
+  back to `main` and saying so. `fail-on-verdict` stays unset (default `true`
+  on every event), with the report-only expression
+  `fail-on-verdict: ${{ github.event_name != 'push' }}` mentioned in
+  explanation only; the skill says that in `test-integrity: block` a PR merged
+  with the accept label fails its default-branch run, and that a force push
+  fails it with `DIFF_UNAVAILABLE`. When recognising or updating an existing
+  pharn-ci setup, the skill proposes the default-branch trigger and
+  pull-request-only cancel as an addition that keeps `pull_request.types`,
+  `merge_group` and filters, without touching other workflow lines
+  (CORE-659).
+- Evals: fresh-install `pharn-ci` evals check the default-branch `push`
+  trigger, `github.sha` concurrency group, pull-request-only
+  `cancel-in-progress`, and absence of `fail-on-verdict`; `install-existing-ci`
+  expects the pharn-ci step on pushes to `main`; `install-upgrade-0-5` checks
+  the proposal; new `install-default-branch` (`trunk`) and
+  `install-update-0-12` (pin-only update plus proposal) cases added.
+
 ## [pharn-ci 0.5.1] - 2026-12-11
 
 ### Changed
@@ -1000,7 +1031,8 @@ plugin and its version, and its tag is `<plugin>-vX.Y.Z`, for example
 - Evals for `pharn-cli`.
 - CI: `claude plugin validate --strict` and markdownlint.
 
-[Unreleased]: https://github.com/pharn-dev/skills/compare/pharn-v0.5.1...HEAD
+[Unreleased]: https://github.com/pharn-dev/skills/compare/pharn-ci-v0.5.2...HEAD
+[pharn-ci 0.5.2]: https://github.com/pharn-dev/skills/compare/pharn-ci-v0.5.1...pharn-ci-v0.5.2
 [pharn-ci 0.5.1]: https://github.com/pharn-dev/skills/compare/pharn-ci-v0.5.0...pharn-ci-v0.5.1
 [pharn-ci 0.5.0]: https://github.com/pharn-dev/skills/compare/pharn-ci-v0.4.2...pharn-ci-v0.5.0
 [pharn-ci 0.4.2]: https://github.com/pharn-dev/skills/compare/pharn-ci-v0.4.1...pharn-ci-v0.4.2

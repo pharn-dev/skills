@@ -64,10 +64,10 @@ That sandbox does not cover all helper commands.
 ## pharn-ci workflows
 
 **Boundary:** `pharn-ci-install` writes a GitHub Actions workflow that runs the
-project's tests on every pull request with a token that can comment
-(`pull-requests: write`), plus `.pharn/ci.yml`, which sets the gate. A mistake
-here can hand pull request code a write token, gate the wrong commits, or let a
-change grade itself.
+project's tests on every pull request and on pushes to the default branch with
+a token that can comment (`pull-requests: write`), plus `.pharn/ci.yml`, which
+sets the gate. A mistake here can hand pull request code a write token, gate
+the wrong commits, or let a change grade itself.
 
 **Existing safeguards:** the [skill](plugins/pharn-ci/skills/pharn-ci-install/SKILL.md)
 never uses `pull_request_target`, never checks out a PR head in a workflow with

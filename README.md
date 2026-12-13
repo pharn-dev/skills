@@ -205,8 +205,9 @@ scripts, so a single copied skill works without this repository.
 - None of them applies, removes or asks to apply the pharn-ci accept label:
   done with your token it would record you as signing off. Your reviewers
   apply it themselves.
-- Never run `npx pharn-ci` (the CLI is not on npm), never download or install
-  anything without asking, never post to the PR, and never commit or push.
+- Never run `npx pharn-ci` (it downloads the CLI, which is on npm only from
+  0.13.0), never download or install anything without asking, never post to
+  the PR, and never commit or push.
 
 **`phargus-*`**:
 

@@ -369,6 +369,22 @@
       "helperParity": { "coverage": ["coverage/lcov.info"] },
       "wholeFileGraders": [".github/workflows/pharn-ci.yml"]
     },
+    "install-default-branch": {
+      "pharnCi": "0.13.0",
+      "testCommand": { "cwd": ".", "argv": ["npm", "run", "--silent", "test:coverage"] },
+      "artifacts": [],
+      "helperParity": { "coverage": ["coverage/lcov.info"] },
+      "wholeFileGraders": ["package.json", "src/cart.mjs", "test/cart.test.mjs"],
+      "pinGraders": { "pin-pharn-ci.md": ".github/workflows/pharn-ci.yml" }
+    },
+    "install-update-0-12": {
+      "pharnCi": "0.13.0",
+      "testCommand": { "cwd": ".", "argv": ["npm", "run", "--silent", "test:coverage"] },
+      "artifacts": [],
+      "helperParity": { "coverage": ["coverage/lcov.info"] },
+      "wholeFileGraders": [".pharn/ci.yml", "package.json", "src/cart.mjs", "test/cart.test.mjs"],
+      "pinGraders": { "pin-pharn-ci.md": ".github/workflows/pharn-ci.yml" }
+    },
     "explain-policy-p02": {
       "pharnCi": "0.4.0",
       "testCommand": { "cwd": ".", "argv": ["npm", "run", "--silent", "test:coverage"] },
