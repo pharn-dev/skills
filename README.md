@@ -27,7 +27,8 @@ npx skills add pharn-dev/skills
 </div>
 
 > **Status:** `pharn-ci` is ready to use with Claude Code and covers pharn-ci
-> 0.1.x to 0.13.x. One recorded eval run passed 24 of 32 `pharn-ci` cases, mostly
+> 0.1.x to 0.13.x. In Codex CLI 0.170.0, explain, cover and policy are verified
+> by one run each; install and fix are not. One recorded eval run passed 24 of 32 `pharn-ci` cases, mostly
 > failing on grader defects; `pharn-ci-fix` can tell a PR author to apply the
 > accept label, which pharn-ci ignores from the author. See
 > [LIMITS](LIMITS.md#tested-combinations). `phargus` is a 0.2.0 development draft
@@ -105,8 +106,11 @@ its bundled references and scripts.
 
 ### Codex
 
-Only `phargus` is listed in the Codex marketplace; `pharn-ci` has not been
-verified against Codex yet.
+Only `phargus` is listed in the Codex marketplace. The `pharn-ci` skills
+install with the [Skills CLI](#skills-cli) (`--agent codex`). One run of each in
+Codex CLI 0.170.0 verified `pharn-ci-explain`, `pharn-ci-cover` and
+`pharn-ci-policy`; `pharn-ci-install` and `pharn-ci-fix` are not verified. See
+the [verification record](plugins/pharn-ci/VERIFICATION.md).
 
 ```bash
 codex plugin marketplace add pharn-dev/skills
@@ -233,7 +237,7 @@ reviewed eval run is recorded yet for the current `phargus` content; see its
 
 | Plugin | Agents | Operates |
 | ------ | ------ | -------- |
-| `pharn-ci` | Claude Code. Codex not verified. | pharn-ci 0.1.x (Report v1) to 0.13.x (Report v2: test integrity, org policy, agent-config secrets, prompt-injection and dependency checks, fix hints, a private registry allow-list): the Action `pharn-dev/pharn-ci` and the `pharn-ci check` CLI. The `pharn-ci-install`, `pharn-ci-cover`, `pharn-ci-policy` and `pharn-ci-fix` helpers need Node 22 or later; `pharn-ci-install` writes workflows for pharn-ci 0.13.0 (`node24` Actions runners), pinned to the commit of tag v0.13.0. |
+| `pharn-ci` | Claude Code. Codex CLI 0.170.0: explain, cover and policy verified, install and fix not; see the [verification record](plugins/pharn-ci/VERIFICATION.md). | pharn-ci 0.1.x (Report v1) to 0.13.x (Report v2: test integrity, org policy, agent-config secrets, prompt-injection and dependency checks, fix hints, a private registry allow-list): the Action `pharn-dev/pharn-ci` and the `pharn-ci check` CLI. The `pharn-ci-install`, `pharn-ci-cover`, `pharn-ci-policy` and `pharn-ci-fix` helpers need Node 22 or later; `pharn-ci-install` writes workflows for pharn-ci 0.13.0 (`node24` Actions runners), pinned to the commit of tag v0.13.0. |
 | `phargus` | Codex and Claude Code. No reviewed eval run recorded for 0.2.0; see the [verification record](src/phargus/VERIFICATION.md). | `@pharn-dev/phargus` 0.4.x from npm (tested: 0.4.0, tag v0.4.0), pinned in [compatibility.json](src/phargus/compatibility.json). Node 22.18.0 or later. |
 
 **Plugin versions and tool versions move separately.** The badges above show
@@ -260,7 +264,9 @@ skills/
 │   │   ├── skills/pharn-ci-policy/   # SKILL.md + references/ + scripts/check-policy.mjs + policy.v1.json
 │   │   ├── skills/pharn-ci-fix/      # SKILL.md + references/ + scripts/list-fixes.mjs (pharn-ci 0.9.x to 0.13.x)
 │   │   ├── tests/                    # node --test for the helpers and pins
-│   │   └── evals/                    # claude plugin eval cases from real pharn-ci output
+│   │   ├── evals/                    # claude plugin eval cases from real pharn-ci output
+│   │   ├── evals/codex/run.sh        # runs each skill once in Codex CLI on an eval case
+│   │   └── VERIFICATION.md           # the Codex CLI runs, read by a person
 │   └── phargus/                      # generated from src/phargus; edit SKILL.md only
 │       └── skills/phargus-*/         # SKILL.md + references/ + scripts/
 ├── src/phargus/                      # sources, tests and evals for phargus

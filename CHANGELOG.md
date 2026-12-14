@@ -23,6 +23,13 @@ plugin and its version, and its tag is `<plugin>-vX.Y.Z`, for example
 
 ### Added
 
+- `pharn-ci` (no plugin version change): one run of each skill in Codex CLI
+  0.170.0, installed with the Skills CLI, recorded in
+  `plugins/pharn-ci/VERIFICATION.md`, with the script that makes it
+  (`plugins/pharn-ci/evals/codex/run.sh`). `pharn-ci-explain`,
+  `pharn-ci-cover` and `pharn-ci-policy` are verified in Codex;
+  `pharn-ci-install` and `pharn-ci-fix` are not, and LIMITS and the README name
+  why (CORE-827).
 - Repository tests: `.github/scripts/skill-frontmatter.test.mjs` checks every
   shipped `plugins/*/skills/*/SKILL.md` (from `git ls-files`) against the
   Agent Skills spec: `name` matches its directory, is at most 64 characters and
