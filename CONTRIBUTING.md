@@ -199,6 +199,12 @@ To move the pharn-ci skills to a new pharn-ci release:
 (`npm run eval`); see
 [src/phargus/evals/README.md](src/phargus/evals/README.md).
 
+`claude plugin eval` cannot run the `pharn-ci` cases in Codex.
+`plugins/pharn-ci/evals/codex/run.sh` runs each `pharn-ci` skill once in Codex
+CLI on one case's fixture, installed with the Skills CLI; a person reads the
+transcripts and adds the run to
+[plugins/pharn-ci/VERIFICATION.md](plugins/pharn-ci/VERIFICATION.md).
+
 ## Releasing
 
 Each plugin is versioned and released on its own; tags are `<plugin>-vX.Y.Z`
