@@ -36,8 +36,10 @@ has no CPU profiler or outgoing dependency spans.
   running commit with the previous one. It is advisory: `not-enough-data` until both
   commits have 20 windows, and `regression` needs a rise of 25 % and 5 ms (p99) or 16 MiB
   (heap). A commit is where a change was seen, not proof that its code caused it; traffic
-  shifts between commits too. `newSinceCommit` names error signatures first seen on the
-  new commit. Read `memory: "since-start"` as "the collector restarted and kept no history".
+  shifts between commits too. `newSinceCommit` names error signatures seen on the new
+  commit and not kept for the previous one (one earlier commit only, at most 1,000
+  signatures each). `memory: "since-start"` means no persistence is set, so the history
+  starts when the collector started.
 - RSS rises: separate heap from external/arrayBuffers using raw data before calling it
   a JavaScript leak. Collector windows do not contain `external` or `arrayBuffers`.
 

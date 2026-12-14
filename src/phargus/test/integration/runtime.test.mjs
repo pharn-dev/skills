@@ -3,14 +3,14 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { createServer as createHttpServer, request as httpRequest } from 'node:http';
 import { createServer as createNetServer } from 'node:net';
-import { readFile, writeFile, rename, mkdtemp, mkdir, rm, cp, stat } from 'node:fs/promises';
+import { readFile, writeFile, rename, mkdtemp, mkdir, rm, cp, open } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { root, pluginPath } from '../../scripts/generate.mjs';
 import { capture } from '../../runtime/capture.mjs';
 import { collect, heap, replayRules } from '../../runtime/operations.mjs';
-import { doctor, resolvePhargus } from '../../runtime/upstream.mjs';
+import { contract, doctor, resolvePhargus } from '../../runtime/upstream.mjs';
 import { sample, span, window, errorRecord, ndjson } from '../fixtures.mjs';
 import { fileEvents, quality } from '../../runtime/records.mjs';
 import { summarizeFile } from '../../runtime/summary.mjs';
@@ -43,7 +43,8 @@ async function ready(child) {
 
 test('doctor resolves exports without auto-starting the agent', async () => {
   const result = await doctor(project);
-  assert.equal(result.package.version, '0.4.0');
+  // The installed package is the pinned release, whatever version the contract names.
+  assert.equal(result.package.version, contract.packageVersion);
   assert.equal(result.package.testedCommit, prepared.commit);
   assert.equal(result.package.sourceCommitVerified, false);
   assert.equal(Object.keys(result.exports).length, 7);
@@ -852,8 +853,15 @@ test('serve --persist keeps closed windows in a 0600 file and replays them after
   );
   const first = await serveAndCapture(input, persist, join(scratch, 'persist-first'));
   assert.equal(first.manifest.quality.invalidRecords, 0);
-  assert.equal((await stat(persist)).mode & 0o777, 0o600);
-  const persisted = (await readFile(persist, 'utf8')).trim().split('\n');
+  // One handle for the mode and the contents, so both describe the same file.
+  const handle = await open(persist);
+  let persisted;
+  try {
+    assert.equal((await handle.stat()).mode & 0o777, 0o600);
+    persisted = (await handle.readFile('utf8')).trim().split('\n');
+  } finally {
+    await handle.close();
+  }
   assert(persisted.length >= 1, 'no window was persisted');
 
   // The second run reads no samples: every window it serves was restored from the file.

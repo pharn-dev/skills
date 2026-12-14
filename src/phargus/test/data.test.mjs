@@ -525,6 +525,19 @@ test('parses both alert kinds and the regression report; a malformed one is inva
     parseRecord({ event: 'regression', data: { ...regressionReport(), advisory: false } }),
     null,
   );
+  // A known envelope with a malformed payload, or a truncated bare alert, is corrupt data.
+  for (const line of [
+    JSON.stringify({ event: 'regression', data: null }),
+    '{"kind":"new-since-commit",',
+  ])
+    assert.equal(classifyLine(line).kind, 'invalid', line);
+  // Application logs that only share a field name stay logs.
+  for (const log of [
+    { event: 'error', msg: 'db down' },
+    { kind: 'audit', user: 'x' },
+  ])
+    assert.equal(classifyLine(JSON.stringify(log)).kind, 'log');
+  assert.equal(classifyLine('{"kind":"audit",').kind, 'log');
 });
 
 test('summary keeps the first 10 new-since-commit alerts and the last regression report', async () => {
@@ -535,7 +548,12 @@ test('summary keeps the first 10 new-since-commit alerts and the last regression
       yield record;
     }
     for (const verdict of /** @type {const} */ (['not-enough-data', 'regression'])) {
-      const record = parseRecord({ event: 'regression', data: regressionReport(verdict) });
+      const report = regressionReport(verdict);
+      report.comparisons[0].previous = {
+        ...report.comparisons[0].previous,
+        ...{ note: 'x'.repeat(200_000) },
+      };
+      const record = parseRecord({ event: 'regression', data: report });
       assert(record);
       yield record;
     }
@@ -554,5 +572,11 @@ test('summary keeps the first 10 new-since-commit alerts and the last regression
   });
   assert.equal(result.regression?.[0].verdict, 'regression');
   assert.equal(result.regression?.[0].current.value, 20_000_000.5);
+  // Extra fields on a report never reach the summary, so they cannot bypass the text limit.
+  assert.deepEqual(Object.keys(result.regression?.[0].previous ?? {}), [
+    'commit',
+    'value',
+    'windows',
+  ]);
   assert.equal(result.quality.invalidRecords, 0);
 });

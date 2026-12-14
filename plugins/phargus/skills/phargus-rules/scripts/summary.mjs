@@ -139,6 +139,12 @@ export async function summarizeEvents(events, source, status, intervalMs, interv
     if (result !== value) shortenedValues += 1;
     return result;
   };
+  /** Only the validated fields: a report may carry others, and they would bypass `cut`. @param {import('./types.js').CommitMeasure} measure */
+  const side = (measure) => ({
+    commit: cut(measure.commit),
+    value: measure.value,
+    windows: measure.windows,
+  });
   const routeIds = routeIndex(cut);
   /** @type {number[]} */ const spacing = [];
   /** @type {number | undefined} */ let previousTimestamp;
@@ -304,8 +310,8 @@ export async function summarizeEvents(events, source, status, intervalMs, interv
       regression = record.data.comparisons.map((item) => ({
         measure: item.measure,
         verdict: item.verdict,
-        previous: { ...item.previous, commit: cut(item.previous.commit) },
-        current: { ...item.current, commit: cut(item.current.commit) },
+        previous: side(item.previous),
+        current: side(item.current),
       }));
     } else {
       counts.alerts += 1;

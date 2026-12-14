@@ -368,7 +368,8 @@ function phargusShaped(raw) {
       typeof raw.start === 'number' ||
       typeof raw.ruleId === 'string' ||
       raw.kind === 'new-since-commit' ||
-      (oneOf(recordKinds, raw.event) && object(raw.data)))
+      // A known event name with a data field is an envelope even when its payload is malformed.
+      (oneOf(recordKinds, raw.event) && Object.hasOwn(raw, 'data')))
   );
 }
 
@@ -386,7 +387,9 @@ export function classifyLine(line) {
     // Preserve malformed Phargus JSON as corrupt data even when unrelated text logs are allowed.
     const looksLikePhargus =
       line.trimStart().startsWith('{') &&
-      /"(?:timestamp|event|type|eventLoop|ruleId|start)"\s*:/.test(line);
+      /"(?:timestamp|event|type|eventLoop|ruleId|start)"\s*:|"kind"\s*:\s*"new-since-commit"/.test(
+        line,
+      );
     return { kind: looksLikePhargus ? 'invalid' : 'log' };
   }
   const record = parseRecord(raw);

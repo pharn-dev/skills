@@ -56,11 +56,12 @@ The agent does not launch a dashboard. Two collector paths are supported:
    --alert '<metric><op><threshold>[:<windows>]' (repeatable), and
    --repo-root / PHARGUS_REPO_ROOT to symbolize error frames through source maps.
    Phargus 0.4+ adds --persist <file> / PHARGUS_PERSIST: each closed window is appended to
-   the file (at most 16 MiB, mode 0600) and restored when serve starts, so a serve that
+   the file (at most 16 MiB) and restored when serve starts, so a serve that
    restarts on each deploy keeps the previous commit's windows. Without it, the first
    commit after a restart is a baseline: no "new since this commit" alert and no
    regression report until a later commit. A path that is not a file in an existing
-   directory exits 1 before anything binds.
+   directory exits 1 before anything binds. A missing file is created with mode 0600; an
+   existing file keeps its mode, so check it (`chmod 600 <file>`) before passing it.
 2. Application-owned helper (`.phargus/tools/phargus.mjs collect --follow`): copy the
    entire bundled scripts directory to an application-owned location such as
    .phargus/tools, preserving sibling modules, and add an npm script invoking it. Use

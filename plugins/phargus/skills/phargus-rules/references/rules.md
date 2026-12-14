@@ -53,8 +53,10 @@ delivered alert before relying on it.
 
 Phargus 0.4+ also raises a "new since this commit" alert (`kind: "new-since-commit"`) on its
 own: no rule or option turns it on or off. It fires once per error signature that appears
-on a commit after the commit has served 100 requests and was not seen on the previous
-commit, and goes to every sink, the webhook included. It names the signature, class and
+on a commit after the commit has served 100 requests and is not among the signatures kept for
+the previous commit, and goes to every sink, the webhook included. The collector keeps at most
+1,000 signatures per commit: a signature past that limit may raise no alert, or be reported as
+new on the next commit although it was seen before. It names the signature, class and
 both commits, never the message or a path. Code that reads `ruleId`, `metric`, `threshold`
 or `observed` must check `'kind' in alert` first. A webhook or file consumer written for
 threshold alerts must accept it too. `collector.regression` (median event-loop p99 and heap

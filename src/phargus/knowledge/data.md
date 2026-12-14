@@ -112,10 +112,13 @@ can have evicted earlier records. A zero loss delta is not a guarantee of tracin
 Alerts come in two kinds. A threshold alert has no `kind` and carries `ruleId`, `metric`,
 `comparison`, `threshold`, `observed` and `state` (firing or resolved). A "new since this
 commit" alert (Phargus 0.4+, `kind: "new-since-commit"`, always firing) says an error
-`signature` and `class` were seen on `commit` and not on `previousCommit`, once the commit
-had served `requests` (at least 100) requests. It carries no message or path. `memory` is
-`persisted` when `phargus serve --persist` kept the previous commit's windows across a
-restart, and `since-start` otherwise. A `regression` event (Phargus 0.4+) is
+`signature` and `class` were seen on `commit` and are not among the signatures the collector
+kept for `previousCommit`, once the commit had served `requests` (at least 100) requests. It
+compares only those two commits, and the collector keeps at most 1,000 signatures per commit,
+so a signature past that limit may raise nothing, or be reported as new on the next commit. It
+carries no message or path. `memory` reports the configuration, not what was restored:
+`persisted` when `phargus serve --persist` (or `PHARGUS_PERSIST`) is set, even on a first run
+or after a failed restore, and `since-start` otherwise. A `regression` event (Phargus 0.4+) is
 `{ advisory: true, comparisons }`: per measure (`eventLoop.p99` in ns, `heapAfterGc` in
 bytes) a `verdict` (`regression`, `no-regression` or `not-enough-data`) and each commit's
 median `value` and `windows`. It has no timestamp, so capture counts it as history. The
