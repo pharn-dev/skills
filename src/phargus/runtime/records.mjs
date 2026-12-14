@@ -43,7 +43,16 @@ function integers(value, paths) {
 }
 
 const COMMIT_PATTERN = /^[0-9a-fA-F]{7,40}$/;
-const ERROR_ORIGINS = new Set(['uncaught', 'rejection', 'handled']);
+const ERROR_ORIGINS = ['uncaught', 'rejection', 'handled'];
+
+/**
+ * Whether `value` is one of `values`, without coercing it: String() on a parsed object such as
+ * {"toString":null} throws, which would abort a whole read over one bad line.
+ * @param {readonly string[]} values @param {unknown} value
+ */
+function oneOf(values, value) {
+  return typeof value === 'string' && values.includes(value);
+}
 
 /** @param {unknown} value */
 function optionalCommit(value) {
@@ -87,7 +96,7 @@ function validWindowError(item) {
   return (
     object(item) &&
     integer(item.timestamp) &&
-    ERROR_ORIGINS.has(String(item.origin)) &&
+    oneOf(ERROR_ORIGINS, item.origin) &&
     typeof item.class === 'string' &&
     typeof item.signature === 'string' &&
     Array.isArray(item.frames) &&
@@ -213,7 +222,7 @@ export function parseRecord(raw) {
     if (
       data.type !== 'error' ||
       !integers(data, ['pid', 'timestamp']) ||
-      !ERROR_ORIGINS.has(String(data.origin)) ||
+      !oneOf(ERROR_ORIGINS, data.origin) ||
       typeof data.class !== 'string' ||
       !Array.isArray(data.frames) ||
       !data.frames.every(validErrorFrame) ||
@@ -228,8 +237,8 @@ export function parseRecord(raw) {
       !integers(data, ['threshold', 'observed', 'windowStart', 'windowEnd']) ||
       typeof data.ruleId !== 'string' ||
       typeof data.metric !== 'string' ||
-      !['>', '>='].includes(String(data.comparison)) ||
-      !['firing', 'resolved'].includes(String(data.state))
+      !oneOf(['>', '>='], data.comparison) ||
+      !oneOf(['firing', 'resolved'], data.state)
     )
       return null;
   } else {
@@ -309,11 +318,10 @@ function phargusShaped(raw) {
       raw.type === 'span' ||
       (raw.type === 'header' &&
         (typeof raw.pid === 'number' || typeof raw.commitIgnored === 'number')) ||
-      (raw.type === 'error' &&
-        (ERROR_ORIGINS.has(String(raw.origin)) || Array.isArray(raw.frames))) ||
+      (raw.type === 'error' && (oneOf(ERROR_ORIGINS, raw.origin) || Array.isArray(raw.frames))) ||
       typeof raw.start === 'number' ||
       typeof raw.ruleId === 'string' ||
-      (recordKinds.includes(String(raw.event)) && object(raw.data)))
+      (oneOf(recordKinds, raw.event) && object(raw.data)))
   );
 }
 

@@ -46,7 +46,7 @@ const TRACKED_COMMITS = 100;
 // A recording can hold millions of distinct paths. Track the first TRACKED_ROUTE_LIMIT
 // method and path pairs in recording order; later pairs share the reserved (other) id.
 const TRACKED_ROUTE_LIMIT = 10_000;
-const OTHER_ROUTE = '(other)';
+const OTHER = '(other)';
 const METHOD_PATTERN = /^[A-Za-z-]{1,32}$/;
 const MEMORY_KEYS = new Set(['heapUsed', 'heapTotal', 'rss', 'external', 'arrayBuffers']);
 
@@ -61,7 +61,7 @@ function routeIndex(cut) {
     names,
     /** @param {string} method @param {string} path */
     id(method, path) {
-      if (!METHOD_PATTERN.test(method)) method = OTHER_ROUTE;
+      if (!METHOD_PATTERN.test(method)) method = OTHER;
       path = cut(path);
       const key = JSON.stringify([method, path]);
       const known = ids.get(key);
@@ -81,8 +81,8 @@ function routeIndex(cut) {
  */
 function routeBreakdown(groups, names) {
   /** @type {Route[]} */ const routes = [...groups].map(([id, group]) => ({
-    method: id === TRACKED_ROUTE_LIMIT ? OTHER_ROUTE : names[id].method,
-    path: id === TRACKED_ROUTE_LIMIT ? OTHER_ROUTE : names[id].path,
+    method: id === TRACKED_ROUTE_LIMIT ? OTHER : names[id].method,
+    path: id === TRACKED_ROUTE_LIMIT ? OTHER : names[id].path,
     count: group.durations.length,
     // Groups are never empty, so percentiles are numbers.
     p50Ns: /** @type {number} */ (percentile(group.durations, 0.5)),
@@ -138,6 +138,8 @@ export async function summarizeEvents(events, source, status, intervalMs, interv
     handled: 0,
   };
   /** @type {Map<string, number>} */ const errorClasses = new Map();
+  // Errors whose class arrived after TRACKED_ERROR_CLASSES others: listed as one (other) class.
+  let untrackedClassErrors = 0;
   let totalErrors = 0;
   // Errors whose origin and class were seen: every raw error line, but only the items a window
   // lists (its first 10), so byOrigin and classes describe `itemized` of `count` errors.
@@ -191,6 +193,7 @@ export async function summarizeEvents(events, source, status, intervalMs, interv
     if (existing !== undefined)
       errorClasses.set(name, Math.min(Number.MAX_SAFE_INTEGER, existing + 1));
     else if (errorClasses.size < TRACKED_ERROR_CLASSES) errorClasses.set(name, 1);
+    else untrackedClassErrors = Math.min(Number.MAX_SAFE_INTEGER, untrackedClassErrors + 1);
   };
   for await (const record of events) {
     tracker.add(record);
@@ -320,6 +323,7 @@ export async function summarizeEvents(events, source, status, intervalMs, interv
   const order = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
   const topErrorClasses = [...errorClasses.entries()]
     .map(([errorClass, count]) => ({ class: errorClass, count }))
+    .concat(untrackedClassErrors ? [{ class: OTHER, count: untrackedClassErrors }] : [])
     .sort((a, b) => b.count - a.count || order(a.class, b.class))
     .slice(0, ERROR_CLASS_LIMIT);
   return {

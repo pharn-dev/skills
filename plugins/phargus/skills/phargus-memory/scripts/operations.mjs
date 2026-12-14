@@ -24,16 +24,46 @@ async function statIfPresent(path) {
 }
 
 /**
- * Follow `path` across the agent's own rotation, which renames a full file to `<file>.1` and
- * opens a new `<file>` between lines: the open handle finishes the renamed file, then reading
- * continues from the start of the new one. A file that shrinks in place (truncation), or a second
- * rotation before the renamed file was read, would lose records, so either one fails.
+ * The file `path` names now, opened, when it is no longer the file with inode `identity` and that
+ * file is now `<path>.1` (the agent rotated it); undefined when `path` still names that file or is
+ * briefly missing, between the agent's rename and its open. The decision reads the opened handle,
+ * not a separate stat of `path`, so a file swapped in between cannot be adopted unchecked. When
+ * `<path>.1` is another file, a second rotation replaced the unread one, and this throws.
+ * @param {string} path @param {number} identity
+ */
+async function rotatedFile(path, identity) {
+  /** @type {import('node:fs/promises').FileHandle} */ let handle;
+  try {
+    handle = await open(path, 'r');
+  } catch (error) {
+    if (/** @type {NodeJS.ErrnoException} */ (error).code === 'ENOENT') return undefined;
+    throw error;
+  }
+  let adopted = false;
+  try {
+    if ((await handle.stat()).ino === identity) return undefined;
+    if ((await statIfPresent(path + '.1'))?.ino !== identity)
+      throw new Error('NDJSON input rotated again before it was read; start a new collection');
+    adopted = true;
+    return handle;
+  } finally {
+    if (!adopted) await handle.close();
+  }
+}
+
+/**
+ * Follow `path` across the agent's own rotation, which closes a full file, renames it to
+ * `<file>.1` and opens a new `<file>`, between lines: the open handle reads the renamed file to
+ * its end, then reading continues from the start of the new one. A file that shrinks in place
+ * (truncation), or a second rotation before the renamed file was read, would lose records, so
+ * either one fails.
  * @param {string} path @param {AbortSignal} signal
  */
 export async function* tail(path, signal) {
   let handle = await open(path, 'r');
   let identity = (await handle.stat()).ino;
   let position = 0;
+  /** @type {import('node:fs/promises').FileHandle | undefined} */ let next;
   // One scratch buffer for the whole tail. Reuse is safe because the only consumer, lines(),
   // decodes each yielded chunk synchronously (StringDecoder copies any partial character)
   // before it asks this generator for the next read.
@@ -46,19 +76,19 @@ export async function* tail(path, signal) {
         yield buffer.subarray(0, bytesRead);
         continue;
       }
-      // Between the agent's rename and its open, the path is briefly missing.
-      const current = await statIfPresent(path);
-      if (current && current.ino !== identity) {
-        if ((await statIfPresent(path + '.1'))?.ino !== identity)
-          throw new Error('NDJSON input rotated again before it was read; start a new collection');
-        const next = await open(path, 'r');
+      if (next) {
+        // The renamed file is read to its end; the agent closed it before the rename.
         await handle.close();
         handle = next;
+        next = undefined;
         identity = (await handle.stat()).ino;
         position = 0;
         continue;
       }
-      if (current && current.size < position)
+      next = await rotatedFile(path, identity);
+      // Lines the agent wrote after the read above are still in the renamed file: read them first.
+      if (next) continue;
+      if ((await handle.stat()).size < position)
         throw new Error('NDJSON input was truncated; start a new collection');
       try {
         await sleep(100, undefined, { signal });
@@ -67,6 +97,7 @@ export async function* tail(path, signal) {
       }
     }
   } finally {
+    await next?.close();
     await handle.close();
   }
 }
@@ -97,7 +128,7 @@ export async function readSinks(path) {
   if (!Array.isArray(input) || !input.length)
     throw new Error('--sinks must be a non-empty JSON array of sink configs');
   return input.map((entry, index) => {
-    if (!object(entry) || !SINK_TYPES.includes(String(entry.type)))
+    if (!object(entry) || typeof entry.type !== 'string' || !SINK_TYPES.includes(entry.type))
       throw new Error('sink ' + index + ': type must be file or webhook');
     return entry;
   });

@@ -49,10 +49,11 @@ few spans has unstable percentiles; read count before p99Ns.
 A span's path, a backpressure hotspot's site, or an error class longer than the
 200-character limit is cut to its first 200 characters followed by …, before routes,
 hotspots and error classes are grouped. A method that is not 1 to 32 letters or hyphens
-is reported as (other) and keeps its own path. quality.shortenedValues counts every cut
-value; it is not an evidence problem and does not change comparable. From raw samples,
-memory.first and memory.last keep only heapUsed, heapTotal, rss, external and
-arrayBuffers.
+is reported as (other) and keeps its own path. Past 1,000 distinct error classes, errors
+of later classes are counted in one errors.classes entry named (other).
+quality.shortenedValues counts every cut value; it is not an evidence problem and does
+not change comparable. From raw samples, memory.first and memory.last keep only
+heapUsed, heapTotal, rss, external and arrayBuffers.
 
 The agent stamps a raw sample when its interval closes, so a sample stamped T measured
 (T - interval, T]. The raw sample period runs from the first timestamp minus one interval
@@ -81,10 +82,12 @@ external memory, GC kinds or complete per-sample call sites.
 the 10/s `captureError` cap) are cumulative since the agent started. Use differences
 between consecutive samples within a continuous segment. The first value is historical,
 not a loss rate. A counter decrease starts a new segment; never subtract it into a
-negative rate. Unknown counters are unknown, not zero. Each sample carries `pid`, and
-the collector follows the first sample `pid` per `consume()` run, skipping samples from
-other PIDs (`other-process`, e.g. cluster/forked workers sharing one stream) while
-retaining spans from all PIDs; separate processes remain separate measurements.
+negative rate. Unknown counters are unknown, not zero. Each sample, error and header
+carries `pid`, and the collector follows the first `pid` it sees on any of them per
+`consume()` run (a header can choose it before any sample), skipping samples, errors and
+headers from other PIDs (`other-process`, e.g. cluster/forked workers sharing one
+stream) while retaining spans from all PIDs; separate processes remain separate
+measurements.
 
 The helper reports invalid records, ignored logs, truncation, schedule gaps, stalled
 samples, suspended samples and counter resets. A late raw sample whose lateness (spacing

@@ -404,3 +404,55 @@ test('errors-only windows leave memory alone and window error breakdowns are ite
   assert.equal(summary.errors.byOrigin.handled, 10);
   assert.deepEqual(summary.errors.classes, [{ class: 'TypeError', count: 10 }]);
 });
+
+test('a field whose string conversion throws makes the line invalid; reading continues', async () => {
+  const noString = { toString: null };
+  const badError = { ...errorRecord(1000), origin: noString };
+  const badItem = { timestamp: 500, origin: noString, class: 'E', frames: [], signature: 's' };
+  const alert = {
+    ruleId: 'r',
+    metric: 'eventLoop.p99',
+    threshold: 1,
+    observed: 2,
+    windowStart: 0,
+    windowEnd: 1,
+  };
+  for (const value of [
+    badError,
+    { type: 'error', origin: noString, frames: [] },
+    { ...window(0), errors: { count: 1, items: [badItem] } },
+    { event: 'alert', data: { ...alert, comparison: noString, state: 'firing' } },
+    { event: 'alert', data: { ...alert, comparison: '>', state: noString } },
+  ])
+    assert.equal(classifyLine(JSON.stringify(value)).kind, 'invalid');
+  assert.equal(classifyLine(JSON.stringify({ event: noString, data: {} })).kind, 'log');
+  await withDirectory(async (directory) => {
+    const path = join(directory, 'bad-origin.ndjson');
+    await writeFile(path, ndjson([sixSamples[0], badError, sixSamples[1]]));
+    const summary = await summarizeFile(path);
+    assert.equal(summary.counts.samples, 2);
+    assert.equal(summary.quality.invalidRecords, 1);
+  });
+});
+
+test('errors of classes past the first 1,000 are counted as one (other) class', async () => {
+  const values = [
+    ...Array.from({ length: 1000 }, (_, i) => errorRecord(i, { class: 'OneOff' + i })),
+    ...Array.from({ length: 2000 }, (_, i) => errorRecord(1000 + i, { class: 'Dominant' })),
+    errorRecord(3000, { class: 'OneOff0' }),
+  ];
+  async function* events() {
+    for (const value of values) {
+      const record = parseRecord(value);
+      assert(record, 'expected a valid error record');
+      yield record;
+    }
+  }
+  const summary = await summarizeEvents(events(), 'errors', quality());
+  assert.equal(summary.errors.count, 3001);
+  assert.equal(summary.errors.itemized, 3001);
+  assert.equal(summary.errors.classes.length, 20);
+  assert.deepEqual(summary.errors.classes[0], { class: '(other)', count: 2000 });
+  // A class tracked before the cap keeps its own count.
+  assert.deepEqual(summary.errors.classes[1], { class: 'OneOff0', count: 2 });
+});

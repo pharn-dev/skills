@@ -139,6 +139,7 @@ export type ErrorSummary = {
   /** Errors byOrigin and classes describe; below count when windows listed only their first 10. */
   itemized: number;
   byOrigin: Record<ErrorOrigin, number>;
+  /** Top 20 by count; past 1,000 distinct classes, later classes are counted as one (other). */
   classes: { class: string; count: number }[];
 };
 export type Summary = {
