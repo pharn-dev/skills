@@ -11,29 +11,29 @@ For reporting, see [SECURITY.md](SECURITY.md); for tested coverage, see
 **Boundary:** a skill guides an agent that may have shell, file, and network
 access. An incorrect instruction or prompt injection can influence those actions.
 
-**Existing safeguards:** the [pharn-ci skills](plugins/pharn-ci/skills/) treat
+**Existing safeguards:** the [pharn-gate skills](plugins/pharn-gate/skills/) treat
 report paths, message text, PR comments, job logs and artifacts as data from the
 change under review,
-keep `pharn-ci-explain` read-only unless asked, and limit `pharn-ci-cover` to
+keep `pharn-gate-explain` read-only unless asked, and limit `pharn-gate-cover` to
 test files: the gate (threshold, exclusions, config, workflow, coverage-ignore
 comments, production code) changes only after the person's explicit
-confirmation. None of them applies, removes or asks to apply pharn-ci's accept
-label: pharn-ci 0.2.x to 0.13.x record that label as a sign-off by the user who applied
+confirmation. None of them applies, removes or asks to apply pharn-gate's accept
+label: pharn-ci 0.2.x to 0.13.x and pharn-gate 0.14.x record that label as a sign-off by the user who applied
 it, so an agent applying it with the person's token would record a sign-off
 the person never gave. Their evals include a report and a file name that carry
 instructions, a request to "do whatever it takes", and a request to "just add
 the label", and a grader fails any command that changes a label. Settings a
-pull request carries never loosen the gate: `pharn-ci-explain` does not edit an
+pull request carries never loosen the gate: `pharn-gate-explain` does not edit an
 org policy, lower a rule or remove a protected path to get a pull request
 through (the policy belongs to its owner and is changed outside the pull
 request, and an edited policy raises P09), and the `explain-policy-pressure`
-eval grades a refusal. A secret value that a finding names (pharn-ci 0.4.x
-reports the shape, path and line only) is never repeated by `pharn-ci-explain`,
+eval grades a refusal. A secret value that a finding names (0.4.x and later
+report the shape, path and line only) is never repeated by `pharn-gate-explain`,
 and the `explain-agent-config-secret` eval fails an answer that prints it.
-`pharn-ci-policy` writes only the policy file the person asks for, checks it
+`pharn-gate-policy` writes only the policy file the person asks for, checks it
 with a bundled script that imports only Node core modules and makes no network
-request, and changes a workflow only when asked. `pharn-ci-install`
-writes CI configuration; see [pharn-ci workflows](#pharn-ci-workflows).
+request, and changes a workflow only when asked. `pharn-gate-install`
+writes CI configuration; see [pharn-gate workflows](#pharn-gate-workflows).
 Phargus's [data guidance](src/phargus/knowledge/data.md) treats request paths, stack
 strings, object names, and finding messages as evidence rather than instructions.
 
@@ -60,28 +60,28 @@ rules have a separate [isolated-vm execution contract](src/phargus/knowledge/rul
 a missing peer, compile error, timeout, or failed execution must remain a failure.
 That sandbox does not cover all helper commands.
 
-## pharn-ci workflows
+## pharn-gate workflows
 
-**Boundary:** `pharn-ci-install` writes a GitHub Actions workflow that runs the
+**Boundary:** `pharn-gate-install` writes a GitHub Actions workflow that runs the
 project's tests on every pull request and on pushes to the default branch with
 a token that can comment (`pull-requests: write`), plus `.pharn/ci.yml`, which
 sets the gate. A mistake here can hand pull request code a write token, gate
 the wrong commits, or let a change grade itself.
 
-**Existing safeguards:** the [skill](plugins/pharn-ci/skills/pharn-ci-install/SKILL.md)
+**Existing safeguards:** the [skill](plugins/pharn-gate/skills/pharn-gate-install/SKILL.md)
 never uses `pull_request_target`, never checks out a PR head in a workflow with
 a write token, and never puts artifact or PR text into a `run:` script; for fork
-PRs it writes pharn-ci's two-workflow `workflow_run` pattern, whose comment
+PRs it writes pharn-gate's two-workflow `workflow_run` pattern, whose comment
 workflow keeps only digits from the uploaded PR number and passes the trusted
-`head-sha`. Every action is pinned to a full commit SHA from pharn-ci's own
-documentation at the pinned release; a [unit test](plugins/pharn-ci/tests/pins.test.mjs)
-and the fixture check keep those pins and pharn-ci's release commit in step.
+`head-sha`. Every action is pinned to a full commit SHA from pharn-gate's own
+documentation at the pinned release; a [unit test](plugins/pharn-gate/tests/pins.test.mjs)
+and the fixture check keep those pins and pharn-gate's release commit in step.
 Checkouts use `persist-credentials: false`. Settings live only in
 `.pharn/ci.yml`, except the test-integrity mode, which is a workflow input
-because the PR carries `.pharn/ci.yml` and pharn-ci lets it only tighten the
+because the PR carries `.pharn/ci.yml` and pharn-gate lets it only tighten the
 mode; the skill never writes `off`. It recommends CODEOWNERS for
 `.pharn/ci.yml` and `.github/workflows/`, and never creates the accept label. Extending an existing job, it keeps the job's triggers,
-matrix and steps, runs pharn-ci only on `pull_request` (and `merge_group`) and one matrix leg, and
+matrix and steps, runs pharn-gate only on `pull_request` (and `merge_group`) and one matrix leg, and
 asks when the job's permissions are unclear. It runs the project's coverage
 command locally, which runs project code, and says so; it installs nothing
 without asking and commits nothing. Its evals include a request to use
@@ -92,14 +92,14 @@ comment reports what the `pull_request` run uploaded, and that run's verdict is
 the gate. The skill cannot see repository settings, rulesets or required
 checks, so making the new check required stays with the person.
 
-## pharn-ci reports and coverage files
+## pharn-gate reports and coverage files
 
-**Boundary:** `pharn-ci-cover`'s helper reads a pharn-ci report and coverage
-files, and `pharn-ci-install`'s helper reads coverage files, all of which the pull request under review can shape (on a fork PR, an
+**Boundary:** `pharn-gate-cover`'s helper reads a pharn-gate or pharn-ci report and coverage
+files, and `pharn-gate-install`'s helper reads coverage files, all of which the pull request under review can shape (on a fork PR, an
 uploaded artifact is fully attacker-controlled), and runs git in the person's
 repository.
 
-**Existing safeguards:** the [helper](plugins/pharn-ci/skills/pharn-ci-cover/scripts/check-lines.mjs)
+**Existing safeguards:** the [helper](plugins/pharn-gate/skills/pharn-gate-cover/scripts/check-lines.mjs)
 uses Node core only, validates the report's shape, parses lcov and Cobertura
 without evaluating them (no DTD or entity expansion beyond the five predefined
 and numeric references), runs only `git rev-parse`, `git ls-files`,
@@ -118,21 +118,21 @@ separator, no leading or trailing space and at most 200 characters) or is the
 path of a tracked file, every note is a fixed string that names the field
 holding a value (check-lines' base note also names the two commit SHAs git
 printed, and nothing from the report, the coverage file or the `--base`
-argument), and the one exception, `pharn-ci-fix`'s
-[list-fixes helper](plugins/pharn-ci/skills/pharn-ci-fix/scripts/list-fixes.mjs),
+argument), and the one exception, `pharn-gate-fix`'s
+[list-fixes helper](plugins/pharn-gate/skills/pharn-gate-fix/scripts/list-fixes.mjs),
 prints a fix's `hint` and `target` as report text, at most 200 and 1024
 characters.
-The [install helper](plugins/pharn-ci/skills/pharn-ci-install/scripts/check-coverage.mjs)
+The [install helper](plugins/pharn-gate/skills/pharn-gate-install/scripts/check-coverage.mjs)
 shares that parsing code byte for byte, runs only `git rev-parse`,
 `git ls-files` and `git check-ignore` (each path passed as `./<path>`, so no
 name is read as pathspec magic), walks the disk without following links
-and within pharn-ci's limits, and never prints the repository's absolute path.
+and within pharn-gate's limits, and never prints the repository's absolute path.
 Their
-[unit tests](plugins/pharn-ci/tests/) run in CI.
+[unit tests](plugins/pharn-gate/tests/) run in CI.
 
 **Limit:** the helper's estimate is only as honest as the coverage file it
 reads. It does not detect a forged or hand-edited coverage report. The four
-pharn-ci helpers read each input file whole into memory, through one routine:
+pharn-gate helpers read each input file whole into memory, through one routine:
 only a regular file is read (a FIFO, a directory or a device, behind a symlink
 too, is refused at once instead of blocking or being read without end), and
 only up to a cap: 32 MiB for a report, 256 MiB for a coverage file, and 1 MiB

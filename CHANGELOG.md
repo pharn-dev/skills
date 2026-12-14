@@ -40,6 +40,59 @@ plugin and its version, and its tag is `<plugin>-vX.Y.Z`, for example
 
 ### Changed
 
+- `pharn-gate` plugin (`0.6.0`, renamed from `pharn-ci`; CORE-822, CORE-821):
+  pharn-ci was renamed pharn-gate in its 0.14.0 (`pharn-dev/pharn-gate`, tag
+  `v0.14.0`, commit `8a54419776665de3ce43e6266586c069a7e80fe6`), and the plugin
+  and its skills follow. **Breaking:** the plugin is `pharn-gate` and its
+  skills are `pharn-gate-install`, `pharn-gate-explain`, `pharn-gate-cover`,
+  `pharn-gate-fix` and `pharn-gate-policy`; the `pharn-ci` plugin and the
+  `pharn-ci-*` skills get no more updates. To move, in Claude Code run
+  `/plugin marketplace update pharn-dev`, `/plugin uninstall pharn-ci@pharn-dev`
+  and `/plugin install pharn-gate@pharn-dev`; with the Skills CLI, remove the
+  `pharn-ci-*` skills (for example with `npx skills remove`) and add the
+  `pharn-gate-*` ones with `npx skills add pharn-dev/skills`. Each skill's
+  description still names pharn-ci, so a request that says pharn-ci still
+  loads it. Earlier entries in this section name the plugin, skills and paths
+  as they were before the rename.
+  - `pharn-gate-install` writes pharn-gate 0.14.0:
+    `uses: pharn-dev/pharn-gate@8a54419776665de3ce43e6266586c069a7e80fe6 # v0.14.0`
+    in `.github/workflows/pharn-gate.yml` (and `pharn-gate-comment.yml` for
+    fork pull requests), and `npx pharn-gate check` or
+    `npm install -D pharn-gate` for the CLI (the package also installs a
+    `pharn-ci` command until 1.0). It recognises an existing pharn-ci 0.1.x to
+    0.13.x setup and a `pharn-dev/pharn-ci@` pin, and updates only that
+    `uses:` line, the action's name included, since GitHub documents no
+    redirect for an action of a renamed repository; the workflow file, job and
+    step ids, artifact names and concurrency group stay, so a required check
+    keeps its name.
+  - Every skill that reads a report reads both `tool.name` values
+    (`"pharn-ci"` up to 0.13.x, `"pharn-gate"` from 0.14.0) and names both
+    version ranges. `pharn-gate-explain` adds the 0.14.0 changes: SI01 and
+    SI02 also read the command hooks of `.claude/settings.json` and
+    `.claude/settings.local.json`, TI04, TI11, TI13 and TI14 compare the
+    committed files at the merge base and `HEAD`, and the comment marker
+    (`<!-- pharn-gate -->`, the old one still matched), log prefix, comment
+    heading and `report.json` path carry the new name. 0.14.0 adds no message
+    code or report field.
+  - The bundled `policy.v1.json` and the test copies of `report.v2.json` and
+    `docs/output.md` are pharn-gate 0.14.0's (the same keys and codes as
+    0.13.0).
+  - Evals: the fixture manifest's key is `pharnGate` and its `latest` is
+    0.14.0; the install cases and `cover-import-pressure` are regenerated with
+    the 0.14.0 CLI and write the new name, `install-update-0-12` moves a
+    pharn-ci 0.12.0 setup to pharn-gate 0.14.0, and `regen.mjs` takes
+    `--pharn-gate <version>=<checkout>`. A pin of `pharn-dev/pharn-ci` fails
+    the pin graders and the pin tests.
+- Repository (no plugin version change): CI runs
+  `pharn-dev/pharn-gate@8a54419776665de3ce43e6266586c069a7e80fe6 # v0.14.0`
+  (step `pharn-gate`, report artifact `pharn-gate-report`); the comment
+  workflow is `.github/workflows/pharn-gate-comment.yml`
+  (`name: pharn-gate comment`), and the not-required fixtures job is
+  `pharn-gate fixtures` and also builds 0.14.0. The artifact `pharn-ci-input`
+  keeps its name: the comment workflow runs from the default branch and
+  downloads it by that name. `.pharn/ci.yml` keeps its path (pharn-gate reads
+  the same file).
+
 - `phargus` plugin (`0.2.0`): updated the pinned runtime contract from `@pharn-dev/phargus` `0.1.0` (`>=0.1.0 <0.2.0`) to `0.4.0` (`v0.4.0`, commit `ad343bc810e775da782c5893c08da42e9bd4afb4`, accepted range `>=0.4.0 <0.5.0`, CORE-612, CORE-850):
   - Runtime helpers (`src/phargus/runtime/`): validated all seven subpath exports (adding `./pharn`), reported new `phargus.config.json` keys (`outputMaxBytes`, `spanBuffer`, `errorMessages`) in `doctor`, replaced removed `createWindowAggregator` with `createCollector` + `subscribe` in `rules`, instantiated `createFileSink` and `createWebhookSink` in `collect --sinks`, parsed and summarized `header`, `error` (`uncaught`/`rejection`/`handled`), `suspendedMs`, `dropped.errors`, `aborted`/`parentSpanId` spans, and window `backpressure.hotspots` / `errors` / `commit` / `suspended`. `collect --follow` keeps reading across the agent's file rotation (it reads `<file>.1` to its end, including lines written just before the rotation, then reads the new file, choosing it from the opened handle rather than a separate stat) and still fails on truncation (also of a file then rotated) or a second rotation it could not read (also when the new file is missing); `collect` reports records the collector skipped (`ignoredRecords`: `other-process`, `malformed`, `foreign`) and `rules` refuses a replay when the collector skipped any and replays raw errors without samples over the errors-only window the collector opens; increases in window `dropped` counters add to the loss delta (loss stays unknown for windows); errors-only windows no longer set `memory.first`/`last` or the memory maxima; `errors.itemized` says how many errors `byOrigin`/`classes` cover (windows list only their first 10), and errors of classes past the first 1,000 count as one `(other)` class; a record whose `origin`, `event`, `comparison` or `state` is an object that cannot become a string is an invalid line instead of aborting the read; and a JSON log line whose only Phargus-like field is `type: "error"` or `"header"` counts as a log under `--allow-logs`.
   - Phargus 0.4.0 records (CORE-850): `capture`, `collect` and `summarize` accept the "new since this commit" alert (`kind: "new-since-commit"`, enveloped or written bare by a file or webhook sink) and the dashboard's SSE `event: regression` (`CommitRegressionReport`) instead of counting them as invalid records. A malformed one is still invalid, never a log. The summary adds `counts.regressions`, `newSinceCommit` (the first 10 alerts: signature, class, both commits, requests, memory) and `regression` (the last report's comparisons, or null). A report has no timestamp, so capture counts it as history. `types.d.ts` adds `ThresholdAlert`, `NewSinceCommitAlert`, `Alert` as their union and `CommitRegressionReport`. The references document `phargus serve --persist` / `PHARGUS_PERSIST`, the new alert (to every sink, no rule, no `ruleId`), the advisory regression report, and OTLP retries by default with `partialSuccess` and the duplicate-delivery caveat; `phargus-diagnose` and `phargus-rules` point to them. An integration test runs the real `phargus serve --persist` across a restart.
@@ -67,6 +120,13 @@ plugin and its version, and its tag is `<plugin>-vX.Y.Z`, for example
   carry `VERIFICATION.json` or `verification/` (CORE-262).
 
 ### Fixed
+
+- `pharn-gate` plugin (`0.6.0`): `pharn-gate-cover`'s `check-lines.mjs`
+  accepted only `tool.name: "pharn-ci"`, so it refused every report pharn-gate
+  0.14.0 writes; it reads `"pharn-gate"` too, tested with reports the 0.13.0
+  and 0.14.0 CLIs and the 0.14.0 Action wrote. `pharn-gate-fix`'s
+  `list-fixes.mjs` does not read `tool.name`; a test now pins that a 0.13.0
+  and a 0.14.0 report give the same fixes.
 
 - Repository (no plugin version change): the docs say what main does. README's
   Development section runs `npm run check`, the root gates CI requires, and

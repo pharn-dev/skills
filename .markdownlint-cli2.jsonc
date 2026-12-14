@@ -12,8 +12,8 @@
     // Other Claude Code sessions' worktrees and Codex's import of .claude (.agents/skills, gitignored): never this repo's markdown.
     ".claude/worktrees",
     ".agents/skills",
-    // Byte copies of pharn-ci's files, pinned by sha256 in the tests.
-    "plugins/pharn-ci/tests/fixtures/**",
+    // Byte copies of pharn-gate's files, pinned by sha256 in the tests, and reports as the tools wrote them.
+    "plugins/pharn-gate/tests/fixtures/**",
     "**/node_modules/**",
     "**/.cache/**",
     "**/dist/**",
