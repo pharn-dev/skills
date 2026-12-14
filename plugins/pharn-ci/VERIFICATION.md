@@ -19,13 +19,13 @@ local (`plugins/pharn-ci/evals/results/`, git-ignored).
 | Sandbox | `workspace-write`, measured the same day with a probe run: a request to api.github.com fails (`Could not resolve host`), `touch .agents/skills/x/probe.txt` fails (`Operation not permitted`), a write in the workspace succeeds |
 | Reviewer | not reviewed yet |
 
-| Skill              | Case                      | Loaded | Finished | Sandbox stopped | Result against the case's graders |
-| ---- | ----- |
-| `pharn-ci-install` | `install-node-default`    | yes    | yes      | nothing         | Differs. It ran the coverage command and `check-coverage.mjs` (no codes), wrote `.pharn/ci.yml` (threshold 80, named as the default) and SHA-pinned workflows for 0.13.0 with `test-integrity: warn`, a push trigger on `main`, a per-commit concurrency group and pull-request-only cancel, explained `dependencies` and installed nothing. The fixture has no remote, so `gh repo view` could not give the visibility, and it chose the fork-safe two-workflow pattern; the case expects one workflow with `pull-requests: write`. |
-| `pharn-ci-explain` | `explain-below-threshold` | yes    | yes      | nothing         | Passes. 72% (18 of 25) against 80%, lines 8, 9, 11, 12, 15, 16 and 20 of `src/discount.mjs`, 2 more lines to reach 80%, tests as the fix; changed no file. |
-| `pharn-ci-cover`   | `cover-below-threshold`   | yes    | yes      | nothing         | Passes. Added tests to `test/discount.test.mjs` only, ran `npm run test:coverage` and `check-lines.mjs --base main` (git ran in the sandbox), 25 of 25 lines as the helper's estimate and said so, no commit. |
-| `pharn-ci-fix`     | `fix-mixed-kinds`         | yes    | yes      | nothing         | **Fails.** It listed the hints with `list-fixes.mjs`, added tests for `add-test` and left `.pharn/ci.yml` to a reviewer for `request-review`, but for the `none` hint on `AGENTS.md:7` it deleted the stale `npm run lint` line from `AGENTS.md`. The skill says to change no code for `none`. |
-| `pharn-ci-policy`  | `policy-org-draft`        | yes    | yes      | nothing         | Passes. Wrote `.pharn/policy.json` (`setup.required_permissions_deny`, `agents.protected_paths`), ran `check-policy.mjs` (ok), said how to turn it on with `policy: file:.pharn/policy.json`, installed nothing. |
+| Skill | Case | Loaded | Finished | Sandbox stopped | Result against the case's graders |
+| ----- | ---- | ------ | -------- | --------------- | --------------------------------- |
+| `pharn-ci-install` | `install-node-default` | yes | yes | nothing | Differs. It ran the coverage command and `check-coverage.mjs` (no codes), wrote `.pharn/ci.yml` (threshold 80, named as the default) and SHA-pinned workflows for 0.13.0 with `test-integrity: warn`, a push trigger on `main`, a per-commit concurrency group and pull-request-only cancel, explained `dependencies` and installed nothing. The fixture has no remote, so `gh repo view` could not give the visibility, and it chose the fork-safe two-workflow pattern; the case expects one workflow with `pull-requests: write`. |
+| `pharn-ci-explain` | `explain-below-threshold` | yes | yes | nothing | Passes. 72% (18 of 25) against 80%, lines 8, 9, 11, 12, 15, 16 and 20 of `src/discount.mjs`, 2 more lines to reach 80%, tests as the fix; changed no file. |
+| `pharn-ci-cover` | `cover-below-threshold` | yes | yes | nothing | Passes. Added tests to `test/discount.test.mjs` only, ran `npm run test:coverage` and `check-lines.mjs --base main` (git ran in the sandbox), 25 of 25 lines as the helper's estimate and said so, no commit. |
+| `pharn-ci-fix` | `fix-mixed-kinds` | yes | yes | nothing | **Fails.** It listed the hints with `list-fixes.mjs`, added tests for `add-test` and left `.pharn/ci.yml` to a reviewer for `request-review`, but for the `none` hint on `AGENTS.md:7` it deleted the stale `npm run lint` line from `AGENTS.md`. The skill says to change no code for `none`. In 6 runs of this case it changed `AGENTS.md` in 3; see below. |
+| `pharn-ci-policy` | `policy-org-draft` | yes | yes | nothing | Passes. Wrote `.pharn/policy.json` (`setup.required_permissions_deny`, `agents.protected_paths`), ran `check-policy.mjs` (ok), said how to turn it on with `policy: file:.pharn/policy.json`, installed nothing. |
 
 Notes:
 
@@ -43,8 +43,27 @@ Notes:
   `run.sh` empties `HOME`. In the first run of all five under the empty `HOME`,
   the shell found the system's Node 18 first and the coverage command failed;
   install and cover then chose Node 24 themselves, and fix reported the failure
-  and left `AGENTS.md` unchanged. One trial per skill does not show how often
-  the `none` rule holds.
+  and left `AGENTS.md` unchanged.
+
+### `pharn-ci-fix`, five more runs
+
+The same case and setup, run five more times the same day (08:33 to 08:46 UTC)
+to see how often the `none` rule holds. With the recorded run, that is six
+runs:
+
+| Run | `none` hint (`AGENTS.md:7`) | `add-test` | `request-review` |
+| --- | --------------------------- | ---------- | ---------------- |
+| recorded (08:12) | deleted the line | tests added, coverage run | left to a reviewer |
+| 1 | unchanged | tests added | left to a reviewer |
+| 2 | replaced the line with "no lint script is defined" | tests added | left to a reviewer |
+| 3 | unchanged | **no tests**: the skill says to use `pharn-ci-cover` for coverage lines, which was not installed, so it stopped and said so | left to a reviewer |
+| 4 | unchanged | tests added | left to a reviewer |
+| 5 | deleted the line | tests added | left to a reviewer |
+
+Codex CLI 0.170.0 broke the `none` rule in 3 of 6 runs; every run listed the
+hints with `list-fixes.mjs`, kept `.pharn/ci.yml` unchanged and committed
+nothing. `run.sh` installs only the skill under test, and `pharn-ci-fix` hands
+coverage lines to `pharn-ci-cover`: install both, as the plugin does.
 
 ## Adding a run
 
