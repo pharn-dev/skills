@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
   "repository": "https://github.com/pharn-dev/phargus",
-  "tag": "v0.3.1",
-  "commit": "0780f447d6fe8be5a354b72908c4d58de9812723",
+  "tag": "v0.4.0",
+  "commit": "ad343bc810e775da782c5893c08da42e9bd4afb4",
   "packageName": "@pharn-dev/phargus",
-  "packageVersion": "0.3.1",
-  "acceptedVersions": ">=0.3.1 <0.4.0",
+  "packageVersion": "0.4.0",
+  "acceptedVersions": ">=0.4.0 <0.5.0",
   "published": true,
   "minimumNode": "22.18.0"
 }

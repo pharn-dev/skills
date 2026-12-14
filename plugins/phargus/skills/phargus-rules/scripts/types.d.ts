@@ -78,7 +78,7 @@ export type Span = {
   aborted?: true;
   commit?: string;
 };
-export type Alert = {
+export type ThresholdAlert = {
   ruleId: string;
   metric: string;
   comparison: '>' | '>=';
@@ -88,13 +88,41 @@ export type Alert = {
   windowEnd: number;
   state: 'firing' | 'resolved';
 };
+/** Phargus 0.4+: an error signature seen on a commit and not on the previous one. */
+export type NewSinceCommitAlert = {
+  kind: 'new-since-commit';
+  state: 'firing';
+  signature: string;
+  class: string;
+  commit: string;
+  previousCommit: string;
+  requests: number;
+  memory: 'persisted' | 'since-start';
+  windowStart: number;
+  windowEnd: number;
+};
+export type Alert = ThresholdAlert | NewSinceCommitAlert;
+export type CommitMeasure = { commit: string; value: number; windows: number };
+export type CommitComparison = {
+  measure: 'eventLoop.p99' | 'heapAfterGc';
+  verdict: 'regression' | 'no-regression' | 'not-enough-data';
+  previous: CommitMeasure;
+  current: CommitMeasure;
+};
+/** Phargus 0.4+ dashboard SSE `event: regression`; always advisory. */
+export type CommitRegressionReport = { advisory: true; comparisons: CommitComparison[] };
+export type NewSinceCommit = Pick<
+  NewSinceCommitAlert,
+  'signature' | 'class' | 'commit' | 'previousCommit' | 'requests' | 'memory'
+>;
 export type Event =
   | { event: 'header'; data: HeaderRecord }
   | { event: 'sample'; data: Sample }
   | { event: 'window'; data: Window }
   | { event: 'span'; data: Span }
   | { event: 'error'; data: ErrorRecord }
-  | { event: 'alert'; data: Alert };
+  | { event: 'alert'; data: Alert }
+  | { event: 'regression'; data: CommitRegressionReport };
 export type Quality = {
   invalidRecords: number;
   ignoredLogs: number;
@@ -154,6 +182,7 @@ export type Summary = {
     alerts: number;
     headers: number;
     errors: number;
+    regressions: number;
   };
   coverage: {
     format: 'samples' | 'windows' | null;
@@ -177,6 +206,10 @@ export type Summary = {
   memory: { first: Record<string, number> | null; last: Record<string, number> | null };
   hotspots: Hotspot[];
   commits: string[];
+  /** The first 10 "new since this commit" alerts. */
+  newSinceCommit: NewSinceCommit[];
+  /** The last regression report's comparisons; null when none was seen. */
+  regression: CommitComparison[] | null;
   errors: ErrorSummary;
   conditions: Record<string, unknown> | null;
 };

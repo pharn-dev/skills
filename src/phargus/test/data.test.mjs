@@ -13,7 +13,17 @@ import {
   evidenceProblems,
   percentage,
 } from '../runtime/summary.mjs';
-import { sample, span, window, header, errorRecord, ndjson, conditions } from './fixtures.mjs';
+import {
+  sample,
+  span,
+  window,
+  header,
+  errorRecord,
+  ndjson,
+  conditions,
+  newSinceCommitAlert,
+  regressionReport,
+} from './fixtures.mjs';
 
 const cli = fileURLToPath(new URL('../runtime/phargus.mjs', import.meta.url));
 
@@ -481,4 +491,92 @@ test('memory maxima come only from windows with samples', async () => {
   const mixed = await summarizeEvents(events([errorsOnly, window(1000)]), 'windows', quality());
   assert.equal(mixed.metrics.heapUsedMaxBytes, 2048);
   assert.equal(mixed.metrics.rssMaxBytes, 16384);
+});
+
+test('parses both alert kinds and the regression report; a malformed one is invalid, not a log', () => {
+  const threshold = {
+    ruleId: 'lag',
+    metric: 'eventLoop.p99',
+    comparison: '>',
+    threshold: 50_000_000,
+    observed: 60_000_000,
+    windowStart: 0,
+    windowEnd: 1000,
+    state: 'firing',
+  };
+  assert.equal(parseRecord(threshold)?.event, 'alert');
+  // A file or webhook sink writes the alert itself, without an envelope.
+  assert.equal(parseRecord(newSinceCommitAlert(1000))?.event, 'alert');
+  assert.equal(parseRecord({ event: 'alert', data: newSinceCommitAlert(1000) })?.event, 'alert');
+  assert.equal(parseRecord({ event: 'regression', data: regressionReport() })?.event, 'regression');
+  // Only the dashboard sends a report, always enveloped.
+  assert.equal(parseRecord(regressionReport()), null);
+  for (const broken of [
+    newSinceCommitAlert(1000, { state: /** @type {any} */ ('resolved') }),
+    newSinceCommitAlert(1000, { memory: /** @type {any} */ ('forever') }),
+    newSinceCommitAlert(1000, { requests: -1 }),
+    { ...newSinceCommitAlert(1000), signature: undefined },
+    { ...threshold, kind: 'other' },
+  ]) {
+    assert.equal(parseRecord(broken), null);
+    assert.equal(classifyLine(JSON.stringify(broken)).kind, 'invalid');
+  }
+  assert.equal(
+    parseRecord({ event: 'regression', data: { ...regressionReport(), advisory: false } }),
+    null,
+  );
+  // A known envelope with a malformed payload, or a truncated bare alert, is corrupt data.
+  for (const line of [
+    JSON.stringify({ event: 'regression', data: null }),
+    '{"kind":"new-since-commit",',
+  ])
+    assert.equal(classifyLine(line).kind, 'invalid', line);
+  // Application logs that only share a field name stay logs.
+  for (const log of [
+    { event: 'error', msg: 'db down' },
+    { kind: 'audit', user: 'x' },
+  ])
+    assert.equal(classifyLine(JSON.stringify(log)).kind, 'log');
+  assert.equal(classifyLine('{"kind":"audit",').kind, 'log');
+});
+
+test('summary keeps the first 10 new-since-commit alerts and the last regression report', async () => {
+  async function* events() {
+    for (let index = 0; index < 12; index++) {
+      const record = parseRecord(newSinceCommitAlert(1000 * (index + 1), { class: 'E' + index }));
+      assert(record);
+      yield record;
+    }
+    for (const verdict of /** @type {const} */ (['not-enough-data', 'regression'])) {
+      const report = regressionReport(verdict);
+      report.comparisons[0].previous = {
+        ...report.comparisons[0].previous,
+        ...{ note: 'x'.repeat(200_000) },
+      };
+      const record = parseRecord({ event: 'regression', data: report });
+      assert(record);
+      yield record;
+    }
+  }
+  const result = await summarizeEvents(events(), 'fixture', quality());
+  assert.equal(result.counts.alerts, 12);
+  assert.equal(result.counts.regressions, 2);
+  assert.equal(result.newSinceCommit.length, 10);
+  assert.deepEqual(result.newSinceCommit[0], {
+    signature: 'v1:' + 'a'.repeat(64),
+    class: 'E0',
+    commit: 'fedcba9876543210',
+    previousCommit: '0123456789abcdef',
+    requests: 120,
+    memory: 'persisted',
+  });
+  assert.equal(result.regression?.[0].verdict, 'regression');
+  assert.equal(result.regression?.[0].current.value, 20_000_000.5);
+  // Extra fields on a report never reach the summary, so they cannot bypass the text limit.
+  assert.deepEqual(Object.keys(result.regression?.[0].previous ?? {}), [
+    'commit',
+    'value',
+    'windows',
+  ]);
+  assert.equal(result.quality.invalidRecords, 0);
 });

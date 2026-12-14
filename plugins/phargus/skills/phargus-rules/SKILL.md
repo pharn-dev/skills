@@ -23,6 +23,8 @@ Read [rules](references/rules.md), [data semantics](references/data.md) and
 5. Treat missing isolated-vm or ok: false as execution failures. Close runners and provide
    the actual collector/plugin activation recipe (using `createFileSink` /
    `createWebhookSink` / `createStdoutSink` or `phargus serve --alert`) after replay passes.
+   Sinks on Phargus 0.4+ also receive the built-in `new-since-commit` alert, which has no
+   `ruleId` (references/rules.md).
 
 Return the rule files, threshold rationale, both replay results and activation steps.
 Avoid describing a heuristic finding (such as rising heap) as proof of a root cause.

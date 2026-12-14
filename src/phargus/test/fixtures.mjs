@@ -71,6 +71,44 @@ export function errorRecord(timestamp, overrides = {}) {
   };
 }
 
+/** Phargus 0.4+ "new since this commit" alert. @param {number} windowEnd @param {Partial<import('../runtime/types.js').NewSinceCommitAlert>} [overrides] @returns {import('../runtime/types.js').NewSinceCommitAlert} */
+export function newSinceCommitAlert(windowEnd, overrides = {}) {
+  return {
+    kind: 'new-since-commit',
+    state: 'firing',
+    signature: 'v1:' + 'a'.repeat(64),
+    class: 'TypeError',
+    commit: 'fedcba9876543210',
+    previousCommit: '0123456789abcdef',
+    requests: 120,
+    memory: 'persisted',
+    windowStart: windowEnd - 1000,
+    windowEnd,
+    ...overrides,
+  };
+}
+
+/** Phargus 0.4+ dashboard `event: regression` payload. @param {'regression' | 'no-regression' | 'not-enough-data'} [verdict] @returns {import('../runtime/types.js').CommitRegressionReport} */
+export function regressionReport(verdict = 'regression') {
+  return {
+    advisory: true,
+    comparisons: [
+      {
+        measure: 'eventLoop.p99',
+        verdict,
+        previous: { commit: '0123456789abcdef', value: 10_000_000, windows: 20 },
+        current: { commit: 'fedcba9876543210', value: 20_000_000.5, windows: 24 },
+      },
+      {
+        measure: 'heapAfterGc',
+        verdict: 'no-regression',
+        previous: { commit: '0123456789abcdef', value: 50_000_000, windows: 20 },
+        current: { commit: 'fedcba9876543210', value: 51_000_000, windows: 24 },
+      },
+    ],
+  };
+}
+
 export const conditions = {
   workload: 'same-fixture',
   concurrency: 1,

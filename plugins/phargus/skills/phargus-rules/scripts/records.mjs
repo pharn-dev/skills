@@ -111,6 +111,47 @@ function validWindowError(item) {
   );
 }
 
+/** @param {Record<string, unknown>} data */
+function validNewSinceCommit(data) {
+  return (
+    data.kind === 'new-since-commit' &&
+    data.state === 'firing' &&
+    ['signature', 'class', 'commit', 'previousCommit'].every(
+      (key) => typeof data[key] === 'string',
+    ) &&
+    integers(data, ['requests', 'windowStart', 'windowEnd']) &&
+    oneOf(['persisted', 'since-start'], data.memory)
+  );
+}
+
+/** @param {unknown} side */
+function validCommitMeasure(side) {
+  return (
+    object(side) &&
+    typeof side.commit === 'string' &&
+    typeof side.value === 'number' &&
+    Number.isFinite(side.value) &&
+    side.value >= 0 &&
+    integer(side.windows)
+  );
+}
+
+/** @param {Record<string, unknown>} data */
+function validRegression(data) {
+  return (
+    data.advisory === true &&
+    Array.isArray(data.comparisons) &&
+    data.comparisons.every(
+      (item) =>
+        object(item) &&
+        oneOf(['eventLoop.p99', 'heapAfterGc'], item.measure) &&
+        oneOf(['regression', 'no-regression', 'not-enough-data'], item.verdict) &&
+        validCommitMeasure(item.previous) &&
+        validCommitMeasure(item.current),
+    )
+  );
+}
+
 const shared = [
   'eventLoop.max',
   'eventLoop.p99',
@@ -141,7 +182,7 @@ export function parseRecord(raw) {
             ? 'sample'
             : Object.hasOwn(data, 'start')
               ? 'window'
-              : Object.hasOwn(data, 'ruleId')
+              : Object.hasOwn(data, 'ruleId') || data.kind === 'new-since-commit'
                 ? 'alert'
                 : '';
   if (kind === 'header') {
@@ -232,6 +273,11 @@ export function parseRecord(raw) {
       !optionalCommit(data.commit)
     )
       return null;
+  } else if (kind === 'alert' && data.kind !== undefined) {
+    if (!validNewSinceCommit(data)) return null;
+  } else if (kind === 'regression') {
+    // Only the dashboard sends it, always inside an SSE envelope.
+    if (!envelope || !validRegression(data)) return null;
   } else if (kind === 'alert') {
     if (
       !integers(data, ['threshold', 'observed', 'windowStart', 'windowEnd']) ||
@@ -301,7 +347,7 @@ export async function* lines(input) {
   else if (pending.trim()) yield pending.replace(/\r$/, '');
 }
 
-const recordKinds = ['header', 'sample', 'window', 'span', 'error', 'alert'];
+const recordKinds = ['header', 'sample', 'window', 'span', 'error', 'alert', 'regression'];
 
 /**
  * True when a JSON object carries a Phargus field with the type Phargus writes. A string
@@ -321,7 +367,9 @@ function phargusShaped(raw) {
       (raw.type === 'error' && (oneOf(ERROR_ORIGINS, raw.origin) || Array.isArray(raw.frames))) ||
       typeof raw.start === 'number' ||
       typeof raw.ruleId === 'string' ||
-      (oneOf(recordKinds, raw.event) && object(raw.data)))
+      raw.kind === 'new-since-commit' ||
+      // A known event name with a data field is an envelope even when its payload is malformed.
+      (oneOf(recordKinds, raw.event) && Object.hasOwn(raw, 'data')))
   );
 }
 
@@ -339,7 +387,9 @@ export function classifyLine(line) {
     // Preserve malformed Phargus JSON as corrupt data even when unrelated text logs are allowed.
     const looksLikePhargus =
       line.trimStart().startsWith('{') &&
-      /"(?:timestamp|event|type|eventLoop|ruleId|start)"\s*:/.test(line);
+      /"(?:timestamp|event|type|eventLoop|ruleId|start)"\s*:|"kind"\s*:\s*"new-since-commit"/.test(
+        line,
+      );
     return { kind: looksLikePhargus ? 'invalid' : 'log' };
   }
   const record = parseRecord(raw);

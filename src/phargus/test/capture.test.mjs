@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { capture } from '../runtime/capture.mjs';
 import { summarizeFile } from '../runtime/summary.mjs';
-import { window, sample, span } from './fixtures.mjs';
+import { window, sample, span, newSinceCommitAlert, regressionReport } from './fixtures.mjs';
 
 const cli = fileURLToPath(new URL('../runtime/phargus.mjs', import.meta.url));
 const execFileAsync = promisify(execFile);
@@ -59,6 +59,54 @@ test('captures chunked events, comments, history and live data with bearer auth'
       assert.equal(summary.counts.windows, 2);
       assert.equal(summary.quality.loss.known, false);
       await assert.rejects(capture({ url, out: directory, durationMs: 10 }), /EEXIST/);
+    },
+  );
+});
+
+test('captures a new-since-commit alert and a regression report without invalid records', async () => {
+  await withServer(
+    (_req, res) => {
+      res.writeHead(200, { 'content-type': 'text/event-stream' });
+      const now = Date.now();
+      /** @param {string} event @param {unknown} data */
+      const send = (event, data) =>
+        res.write('event: ' + event + '\ndata: ' + JSON.stringify(data) + '\n\n');
+      // The dashboard replays the last report before live data.
+      send('regression', regressionReport('not-enough-data'));
+      send('window', window(now));
+      send('alert', newSinceCommitAlert(now + 1000));
+      send('regression', regressionReport());
+    },
+    async (url, directory) => {
+      const result = await capture({ url, out: directory, durationMs: 1000 });
+      assert.equal(result.manifest.quality.invalidRecords, 0);
+      assert.equal(result.manifest.events, 4);
+      // A report has no time of its own, so both count as history.
+      assert.equal(result.manifest.historyEvents, 2);
+      const summary = await summarizeFile(result.eventsPath, { manifest: result.manifestPath });
+      assert.equal(summary.quality.invalidRecords, 0);
+      assert.equal(summary.counts.windows, 1);
+      assert.equal(summary.counts.alerts, 1);
+      assert.equal(summary.counts.regressions, 2);
+      assert.equal(summary.newSinceCommit[0].previousCommit, '0123456789abcdef');
+      assert.equal(summary.regression?.[0].verdict, 'regression');
+    },
+  );
+});
+
+test('a regression report with an unknown verdict is an invalid record', async () => {
+  await withServer(
+    (_req, res) => {
+      res.writeHead(200, { 'content-type': 'text/event-stream' });
+      const report = regressionReport();
+      report.comparisons[0] = { ...report.comparisons[0], verdict: /** @type {any} */ ('worse') };
+      res.write('event: regression\ndata: ' + JSON.stringify(report) + '\n\n');
+      res.write('event: window\ndata: ' + JSON.stringify(window(Date.now())) + '\n\n');
+    },
+    async (url, directory) => {
+      const result = await capture({ url, out: directory, durationMs: 300 });
+      assert.equal(result.manifest.quality.invalidRecords, 1);
+      assert.equal(result.manifest.events, 1);
     },
   );
 });

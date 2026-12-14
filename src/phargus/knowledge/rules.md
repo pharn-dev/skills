@@ -51,6 +51,26 @@ stderr and as `sinkErrors`. Keep webhook URLs and auth headers out of version co
 helper never echoes them. Include the sink in the activation recipe and confirm one
 delivered alert before relying on it.
 
+Phargus 0.4+ also raises a "new since this commit" alert (`kind: "new-since-commit"`) on its
+own: no rule or option turns it on or off. It fires once per error signature that appears
+on a commit after the commit has served 100 requests and is not among the signatures kept for
+the previous commit, and goes to every sink, the webhook included. The collector keeps at most
+1,000 signatures per commit: a signature past that limit may raise no alert, or be reported as
+new on the next commit although it was seen before. It names the signature, class and
+both commits, never the message or a path. Code that reads `ruleId`, `metric`, `threshold`
+or `observed` must check `'kind' in alert` first. A webhook or file consumer written for
+threshold alerts must accept it too. `collector.regression` (median event-loop p99 and heap
+after GC, previous commit against current) is advisory and goes to no sink: it reaches only
+the `regression` listener and the dashboard.
+
+The OTLP exporters (`@pharn-dev/phargus/otel`) retry by default from Phargus 0.4
+(`retries: 2`, `backoffMs: 1000`, doubled with jitter; a `Retry-After` header replaces the
+wait) after a 429, 502, 503, 504, network error or timeout. A retry after a timeout, 502 or
+504 can deliver a batch twice, and a delta-temporality metric is then counted twice; pass
+`retries: 0` for the old at-most-once behaviour. A 2xx answer with a populated
+`partialSuccess` is not retried and is counted in `partialBatches` and `rejectedItems`
+rather than `exportedItems`.
+
 Use sandbox rules for multi-metric or trend logic. Each .js file in the rule directory
 is a FUNCTION BODY with windows in scope; return an array of { windowStart, message }.
 Do not export a module, use require/import, or evaluate the source in the host.

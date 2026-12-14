@@ -95,10 +95,10 @@ Capture artifacts preserve source/quality metadata. SSE history classification i
 event-time estimate, and raw-loss counters remain unknown; it cannot establish a
 complete controlled performance comparison by itself.
 
-Phargus is tested at release tag v0.3.1 (commit 0780f447d6fe8be5a354b72908c4d58de9812723),
-package @pharn-dev/phargus version 0.3.1, which is published on npm. Install it in the
-application with npm install @pharn-dev/phargus@0.3.1. The helpers accept installed
-versions >=0.3.1 <0.4.0. See [the tested contract](knowledge/compatibility.md) and
+Phargus is tested at release tag v0.4.0 (commit ad343bc810e775da782c5893c08da42e9bd4afb4),
+package @pharn-dev/phargus version 0.4.0, which is published on npm. Install it in the
+application with npm install @pharn-dev/phargus@0.4.0. The helpers accept installed
+versions >=0.4.0 <0.5.0. See [the tested contract](knowledge/compatibility.md) and
 [verification](VERIFICATION.md).
 doctor, collect, heap and rules resolve the application's package using --project.
 --phargus-package supports an installed alias. summarize, compare and capture need no

@@ -3,14 +3,14 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { createServer as createHttpServer, request as httpRequest } from 'node:http';
 import { createServer as createNetServer } from 'node:net';
-import { readFile, writeFile, rename, mkdtemp, mkdir, rm, cp } from 'node:fs/promises';
+import { readFile, writeFile, rename, mkdtemp, mkdir, rm, cp, open } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { root, pluginPath } from '../../scripts/generate.mjs';
 import { capture } from '../../runtime/capture.mjs';
 import { collect, heap, replayRules } from '../../runtime/operations.mjs';
-import { doctor, resolvePhargus } from '../../runtime/upstream.mjs';
+import { contract, doctor, resolvePhargus } from '../../runtime/upstream.mjs';
 import { sample, span, window, errorRecord, ndjson } from '../fixtures.mjs';
 import { fileEvents, quality } from '../../runtime/records.mjs';
 import { summarizeFile } from '../../runtime/summary.mjs';
@@ -43,7 +43,8 @@ async function ready(child) {
 
 test('doctor resolves exports without auto-starting the agent', async () => {
   const result = await doctor(project);
-  assert.equal(result.package.version, '0.3.1');
+  // The installed package is the pinned release, whatever version the contract names.
+  assert.equal(result.package.version, contract.packageVersion);
   assert.equal(result.package.testedCommit, prepared.commit);
   assert.equal(result.package.sourceCommitVerified, false);
   assert.equal(Object.keys(result.exports).length, 7);
@@ -797,4 +798,78 @@ test('rules replays raw errors without samples over the window real 0.3.1 opens 
   const replayed = await replayRules({ project, file, mode: 'alerts', rules });
   assert.equal(replayed.windows, 1);
   assert.deepEqual(replayed.alerts, []);
+});
+
+/**
+ * Run the installed `phargus serve` on `input`, capture its SSE for `durationMs`, then stop it.
+ * @param {string} input @param {string} persist @param {string} out
+ */
+async function serveAndCapture(input, persist, out) {
+  const bin = join(
+    project,
+    'node_modules',
+    '@pharn-dev',
+    'phargus',
+    'dist',
+    'esm',
+    'cli',
+    'bin.js',
+  );
+  const child = spawn(
+    process.execPath,
+    [bin, 'serve', input, '--persist', persist, '--port', '0', '--window-ms', '1000'],
+    { cwd: project, stdio: ['ignore', 'ignore', 'pipe'] },
+  );
+  const exit = new Promise((resolve) => child.once('exit', resolve));
+  let stderr = '';
+  try {
+    const url = await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('serve did not start: ' + stderr)), 10_000);
+      child.once('exit', (code) => reject(new Error('serve exited ' + code + ': ' + stderr)));
+      child.stderr.on('data', (chunk) => {
+        stderr += chunk.toString();
+        const match = /dashboard at (\S+)/.exec(stderr);
+        if (match) {
+          clearTimeout(timer);
+          resolve(match[1]);
+        }
+      });
+    });
+    // Let the file input be read before connecting.
+    await sleep(300);
+    return await capture({ url: url + '/events', out, durationMs: 300 });
+  } finally {
+    child.kill('SIGTERM');
+    await exit;
+  }
+}
+
+test('serve --persist keeps closed windows in a 0600 file and replays them after a restart', async () => {
+  const input = join(scratch, 'persist-input.ndjson');
+  const persist = join(scratch, 'persist-windows.ndjson');
+  await writeFile(
+    input,
+    ndjson(Array.from({ length: 6 }, (_, index) => sample(1000 * (index + 1)))),
+  );
+  const first = await serveAndCapture(input, persist, join(scratch, 'persist-first'));
+  assert.equal(first.manifest.quality.invalidRecords, 0);
+  // One handle for the mode and the contents, so both describe the same file.
+  const handle = await open(persist);
+  let persisted;
+  try {
+    assert.equal((await handle.stat()).mode & 0o777, 0o600);
+    persisted = (await handle.readFile('utf8')).trim().split('\n');
+  } finally {
+    await handle.close();
+  }
+  assert(persisted.length >= 1, 'no window was persisted');
+
+  // The second run reads no samples: every window it serves was restored from the file.
+  const empty = join(scratch, 'persist-empty.ndjson');
+  await writeFile(empty, '');
+  const second = await serveAndCapture(empty, persist, join(scratch, 'persist-second'));
+  assert.equal(second.manifest.quality.invalidRecords, 0);
+  const summary = await summarizeFile(second.eventsPath, { manifest: second.manifestPath });
+  assert(summary.counts.windows >= persisted.length, JSON.stringify(summary.counts));
+  assert.equal(summary.quality.invalidRecords, 0);
 });
