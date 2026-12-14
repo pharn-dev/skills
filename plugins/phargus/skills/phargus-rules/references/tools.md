@@ -47,7 +47,9 @@ Invalid records are not zeros. rules buffers its input, so replay keeps a 10,000
 default that rules --max-events raises. rules does not apply --allow-logs, and its refusal
 names the cause: invalid lines, the event cap (raise it with --max-events), or raw records
 the collector skipped (other-process when the file holds more than one pid, such as a
-restart appending to it, malformed or foreign); replay one process at a time.
+restart appending to it, malformed or foreign); replay one process at a time. Raw errors
+without samples replay over errors-only windows (count 0), whose eventLoop, memory, gc and
+backpressure fields are zeros nothing measured: a rule result on them is not a measurement.
 
 Summarize and compare need no installed Phargus. doctor, collect, heap and rules load
 the target application's tested Phargus installation. Every result is JSON with

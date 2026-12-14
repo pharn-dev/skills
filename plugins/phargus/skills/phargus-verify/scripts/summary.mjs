@@ -245,6 +245,8 @@ export async function summarizeEvents(events, source, status, intervalMs, interv
             rss: record.data.memory.rssLast,
           };
           firstWindow ??= lastWindow;
+          fold(metrics, 'heapUsedMaxBytes', record.data.memory.heapUsedMax);
+          fold(metrics, 'rssMaxBytes', record.data.memory.rssMax);
         }
         addHotspots(record.data.backpressure.hotspots);
         addCommit(record.data.commit);
@@ -256,8 +258,6 @@ export async function summarizeEvents(events, source, status, intervalMs, interv
           totalErrors = Math.min(Number.MAX_SAFE_INTEGER, totalErrors + record.data.errors.count);
           for (const item of record.data.errors.items) addErrorDetail(item.origin, item.class);
         }
-        fold(metrics, 'heapUsedMaxBytes', record.data.memory.heapUsedMax);
-        fold(metrics, 'rssMaxBytes', record.data.memory.rssMax);
         const activeSamples = Math.max(0, record.data.count - (record.data.suspended?.count ?? 0));
         if (activeSamples > 0) {
           fold(metrics, 'eventLoopMaxNs', data.eventLoop.max);

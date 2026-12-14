@@ -11,7 +11,7 @@ import { root, pluginPath } from '../../scripts/generate.mjs';
 import { capture } from '../../runtime/capture.mjs';
 import { collect, heap, replayRules } from '../../runtime/operations.mjs';
 import { doctor, resolvePhargus } from '../../runtime/upstream.mjs';
-import { sample, span, window, ndjson } from '../fixtures.mjs';
+import { sample, span, window, errorRecord, ndjson } from '../fixtures.mjs';
 import { fileEvents, quality } from '../../runtime/records.mjs';
 import { summarizeFile } from '../../runtime/summary.mjs';
 
@@ -776,4 +776,25 @@ test('real 0.3.1 PHARGUS_COMMIT header, captureError and webhook sink work end t
   } finally {
     await new Promise((resolve) => webhook.close(resolve));
   }
+});
+
+test('rules replays raw errors without samples over the window real 0.3.1 opens for them', async () => {
+  const base = past();
+  const file = join(scratch, 'errors-only.ndjson');
+  await writeFile(
+    file,
+    ndjson([
+      { type: 'header', pid: 1 },
+      errorRecord(base + 1200, { pid: 1 }),
+      errorRecord(base + 1500, { pid: 1 }),
+    ]),
+  );
+  const rules = join(scratch, 'errors-only-alerts.json');
+  await writeFile(
+    rules,
+    JSON.stringify([{ id: 'lag', metric: 'eventLoop.max', comparison: '>', threshold: 1 }]),
+  );
+  const replayed = await replayRules({ project, file, mode: 'alerts', rules });
+  assert.equal(replayed.windows, 1);
+  assert.deepEqual(replayed.alerts, []);
 });

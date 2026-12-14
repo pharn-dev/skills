@@ -456,3 +456,29 @@ test('errors of classes past the first 1,000 are counted as one (other) class', 
   // A class tracked before the cap keeps its own count.
   assert.deepEqual(summary.errors.classes[1], { class: 'OneOff0', count: 2 });
 });
+
+test('memory maxima come only from windows with samples', async () => {
+  const errorsOnly = {
+    ...window(0),
+    count: 0,
+    eventLoop: { max: 0, p99: 0, mean: 0 },
+    memory: { heapUsedLast: 0, heapUsedMax: 0, rssLast: 0, rssMax: 0 },
+    gc: { count: 0, totalPause: 0, maxPause: 0 },
+    backpressure: { events: 0, totalStall: 0, maxStall: 0 },
+    errors: { count: 1, items: [] },
+  };
+  /** @param {unknown[]} values */
+  async function* events(values) {
+    for (const value of values) {
+      const record = parseRecord(value);
+      assert(record, 'expected a valid window');
+      yield record;
+    }
+  }
+  const alone = await summarizeEvents(events([errorsOnly]), 'windows', quality());
+  assert.equal(alone.metrics.heapUsedMaxBytes, undefined);
+  assert.equal(alone.metrics.rssMaxBytes, undefined);
+  const mixed = await summarizeEvents(events([errorsOnly, window(1000)]), 'windows', quality());
+  assert.equal(mixed.metrics.heapUsedMaxBytes, 2048);
+  assert.equal(mixed.metrics.rssMaxBytes, 16384);
+});

@@ -258,3 +258,85 @@ test('tail fails on a truncated file and on a rotation it could not read', async
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+test('tail fails on a file truncated and then rotated', { timeout: 10_000 }, async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'phargus-ops-'));
+  try {
+    const file = join(directory, 'raw.ndjson');
+    await writeFile(file, 'one\ntwo\n');
+    await assert.rejects(
+      tailLines(file, 3, async (_line, index) => {
+        if (index !== 2) return;
+        // Records past the read offset are gone before the rename: switching would hide that.
+        await truncate(file, 0);
+        await rename(file, file + '.1');
+        await writeFile(file, 'three\n');
+      }),
+      /NDJSON input was truncated; start a new collection/,
+    );
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test(
+  'tail fails when the file is missing and <file>.1 is another file',
+  { timeout: 10_000 },
+  async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'phargus-ops-'));
+    try {
+      const file = join(directory, 'raw.ndjson');
+      await writeFile(file, 'one\n');
+      await assert.rejects(
+        tailLines(file, 2, async () => {
+          // Two rotations, and the agent could not open a new file after the second.
+          await rename(file, file + '.1');
+          await writeFile(file, 'two\n');
+          await rename(file, file + '.1');
+        }),
+        /NDJSON input rotated again before it was read; start a new collection/,
+      );
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  },
+);
+
+test('readWindows replays raw errors without samples; headers alone open no window', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'phargus-ops-'));
+  try {
+    /** @type {unknown[]} */ const consumed = [];
+    const collector = /** @type {import('../runtime/types.js').CollectorModule} */ (
+      /** @type {unknown} */ ({
+        createCollector() {
+          /** @type {((w: import('../runtime/types.js').Window) => void) | undefined} */
+          let onWindow;
+          return {
+            /** @param {import('../runtime/types.js').CollectorListener} listener */
+            subscribe(listener) {
+              onWindow = listener.window;
+              return () => {};
+            },
+            /** @param {AsyncIterable<unknown>} source */
+            async consume(source) {
+              for await (const item of source) consumed.push(item);
+              // As Phargus 0.3.1 does: an error alone opens a window holding no samples.
+              if (consumed.length) onWindow?.({ ...window(1000), count: 0 });
+            },
+            async close() {},
+          };
+        },
+      })
+    );
+    const errors = join(directory, 'errors.ndjson');
+    await writeFile(errors, ndjson([header(), errorRecord(1200)]));
+    assert.equal((await readWindows(errors, collector, 1000)).length, 1);
+    assert.equal(consumed.length, 2);
+    const headers = join(directory, 'headers.ndjson');
+    await writeFile(headers, ndjson([header()]));
+    await assert.rejects(readWindows(headers, collector, 1000), /no windows available/);
+    assert.equal(consumed.length, 2);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});

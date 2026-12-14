@@ -23,12 +23,15 @@ async function statIfPresent(path) {
   }
 }
 
+const ROTATED_AGAIN = 'NDJSON input rotated again before it was read; start a new collection';
+
 /**
  * The file `path` names now, opened, when it is no longer the file with inode `identity` and that
  * file is now `<path>.1` (the agent rotated it); undefined when `path` still names that file or is
- * briefly missing, between the agent's rename and its open. The decision reads the opened handle,
- * not a separate stat of `path`, so a file swapped in between cannot be adopted unchecked. When
- * `<path>.1` is another file, a second rotation replaced the unread one, and this throws.
+ * missing (briefly, between the agent's rename and its open, or for good when that open failed).
+ * The decision reads the opened handle, not a separate stat of `path`, so a file swapped in
+ * between cannot be adopted unchecked. When `<path>.1` is another file, a second rotation
+ * replaced the unread one, and this throws, whether or not `path` exists.
  * @param {string} path @param {number} identity
  */
 async function rotatedFile(path, identity) {
@@ -36,14 +39,15 @@ async function rotatedFile(path, identity) {
   try {
     handle = await open(path, 'r');
   } catch (error) {
-    if (/** @type {NodeJS.ErrnoException} */ (error).code === 'ENOENT') return undefined;
-    throw error;
+    if (/** @type {NodeJS.ErrnoException} */ (error).code !== 'ENOENT') throw error;
+    const renamed = await statIfPresent(path + '.1');
+    if (renamed && renamed.ino !== identity) throw new Error(ROTATED_AGAIN, { cause: error });
+    return undefined;
   }
   let adopted = false;
   try {
     if ((await handle.stat()).ino === identity) return undefined;
-    if ((await statIfPresent(path + '.1'))?.ino !== identity)
-      throw new Error('NDJSON input rotated again before it was read; start a new collection');
+    if ((await statIfPresent(path + '.1'))?.ino !== identity) throw new Error(ROTATED_AGAIN);
     adopted = true;
     return handle;
   } finally {
@@ -76,6 +80,8 @@ export async function* tail(path, signal) {
         yield buffer.subarray(0, bytesRead);
         continue;
       }
+      if ((await handle.stat()).size < position)
+        throw new Error('NDJSON input was truncated; start a new collection');
       if (next) {
         // The renamed file is read to its end; the agent closed it before the rename.
         await handle.close();
@@ -88,8 +94,6 @@ export async function* tail(path, signal) {
       next = await rotatedFile(path, identity);
       // Lines the agent wrote after the read above are still in the renamed file: read them first.
       if (next) continue;
-      if ((await handle.stat()).size < position)
-        throw new Error('NDJSON input was truncated; start a new collection');
       try {
         await sleep(100, undefined, { signal });
       } catch (error) {
@@ -312,6 +316,7 @@ export async function readWindows(
   /** @type {Window[]} */ const windows = [];
   /** @type {(HeaderRecord | Sample | ErrorRecord)[]} */ const rawRecords = [];
   let sampleCount = 0;
+  let errorCount = 0;
   const tracker = qualityTracker(status, intervalMs);
   for await (const record of fileEvents(file, status, { maxEvents })) {
     tracker.add(record);
@@ -319,7 +324,10 @@ export async function readWindows(
     else if (record.event === 'sample') {
       sampleCount += 1;
       rawRecords.push(record.data);
-    } else if (record.event === 'header' || record.event === 'error') {
+    } else if (record.event === 'error') {
+      errorCount += 1;
+      rawRecords.push(record.data);
+    } else if (record.event === 'header') {
       rawRecords.push(record.data);
     }
   }
@@ -333,7 +341,9 @@ export async function readWindows(
   }
   if (windows.length && sampleCount)
     throw new Error('rule replay cannot combine raw samples with already aggregated windows');
-  if (sampleCount) {
+  // An error alone opens a collector window (count 0); headers alone open none. Aggregated
+  // windows in the input are replayed as they are.
+  if (!windows.length && (sampleCount || errorCount)) {
     /** @type {Partial<Record<import('./types.js').IgnoredReason, number>>} */ const ignored = {};
     const collector = api.createCollector({
       windowMs,
