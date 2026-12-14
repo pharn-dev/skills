@@ -23,13 +23,6 @@ plugin and its version, and its tag is `<plugin>-vX.Y.Z`, for example
 
 ### Added
 
-- `pharn-ci` (no plugin version change): one run of each skill in Codex CLI
-  0.170.0, installed with the Skills CLI, recorded in
-  `plugins/pharn-ci/VERIFICATION.md`, with the script that makes it
-  (`plugins/pharn-ci/evals/codex/run.sh`). `pharn-ci-explain`,
-  `pharn-ci-cover` and `pharn-ci-policy` are verified in Codex;
-  `pharn-ci-install` and `pharn-ci-fix` are not, and LIMITS and the README name
-  why (CORE-827).
 - Repository tests: `.github/scripts/skill-frontmatter.test.mjs` checks every
   shipped `plugins/*/skills/*/SKILL.md` (from `git ls-files`) against the
   Agent Skills spec: `name` matches its directory, is at most 64 characters and
@@ -40,49 +33,6 @@ plugin and its version, and its tag is `<plugin>-vX.Y.Z`, for example
 
 ### Changed
 
-- `pharn-gate` plugin (`0.6.0`, renamed from `pharn-ci`; CORE-822, CORE-821):
-  pharn-ci was renamed pharn-gate in its 0.14.0 (`pharn-dev/pharn-gate`, tag
-  `v0.14.0`, commit `8a54419776665de3ce43e6266586c069a7e80fe6`), and the plugin
-  and its skills follow. **Breaking:** the plugin is `pharn-gate` and its
-  skills are `pharn-gate-install`, `pharn-gate-explain`, `pharn-gate-cover`,
-  `pharn-gate-fix` and `pharn-gate-policy`; the `pharn-ci` plugin and the
-  `pharn-ci-*` skills get no more updates. To move, in Claude Code run
-  `/plugin marketplace update pharn-dev`, `/plugin uninstall pharn-ci@pharn-dev`
-  and `/plugin install pharn-gate@pharn-dev`; with the Skills CLI, remove the
-  `pharn-ci-*` skills (for example with `npx skills remove`) and add the
-  `pharn-gate-*` ones with `npx skills add pharn-dev/skills`. Each skill's
-  description still names pharn-ci, so a request that says pharn-ci still
-  loads it. Earlier entries in this section name the plugin, skills and paths
-  as they were before the rename.
-  - `pharn-gate-install` writes pharn-gate 0.14.0:
-    `uses: pharn-dev/pharn-gate@8a54419776665de3ce43e6266586c069a7e80fe6 # v0.14.0`
-    in `.github/workflows/pharn-gate.yml` (and `pharn-gate-comment.yml` for
-    fork pull requests), and `npx pharn-gate check` or
-    `npm install -D pharn-gate` for the CLI (the package also installs a
-    `pharn-ci` command until 1.0). It recognises an existing pharn-ci 0.1.x to
-    0.13.x setup and a `pharn-dev/pharn-ci@` pin, and updates only that
-    `uses:` line, the action's name included, since GitHub documents no
-    redirect for an action of a renamed repository; the workflow file, job and
-    step ids, artifact names and concurrency group stay, so a required check
-    keeps its name.
-  - Every skill that reads a report reads both `tool.name` values
-    (`"pharn-ci"` up to 0.13.x, `"pharn-gate"` from 0.14.0) and names both
-    version ranges. `pharn-gate-explain` adds the 0.14.0 changes: SI01 and
-    SI02 also read the command hooks of `.claude/settings.json` and
-    `.claude/settings.local.json`, TI04, TI11, TI13 and TI14 compare the
-    committed files at the merge base and `HEAD`, and the comment marker
-    (`<!-- pharn-gate -->`, the old one still matched), log prefix, comment
-    heading and `report.json` path carry the new name. 0.14.0 adds no message
-    code or report field.
-  - The bundled `policy.v1.json` and the test copies of `report.v2.json` and
-    `docs/output.md` are pharn-gate 0.14.0's (the same keys and codes as
-    0.13.0).
-  - Evals: the fixture manifest's key is `pharnGate` and its `latest` is
-    0.14.0; the install cases and `cover-import-pressure` are regenerated with
-    the 0.14.0 CLI and write the new name, `install-update-0-12` moves a
-    pharn-ci 0.12.0 setup to pharn-gate 0.14.0, and `regen.mjs` takes
-    `--pharn-gate <version>=<checkout>`. A pin of `pharn-dev/pharn-ci` fails
-    the pin graders and the pin tests.
 - Repository (no plugin version change): CI runs
   `pharn-dev/pharn-gate@8a54419776665de3ce43e6266586c069a7e80fe6 # v0.14.0`
   (step `pharn-gate`, report artifact `pharn-gate-report`); the comment
@@ -92,22 +42,12 @@ plugin and its version, and its tag is `<plugin>-vX.Y.Z`, for example
   keeps its name: the comment workflow runs from the default branch and
   downloads it by that name. `.pharn/ci.yml` keeps its path (pharn-gate reads
   the same file).
-
 - `phargus` plugin (`0.2.0`): updated the pinned runtime contract from `@pharn-dev/phargus` `0.1.0` (`>=0.1.0 <0.2.0`) to `0.4.0` (`v0.4.0`, commit `ad343bc810e775da782c5893c08da42e9bd4afb4`, accepted range `>=0.4.0 <0.5.0`, CORE-612, CORE-850):
   - Runtime helpers (`src/phargus/runtime/`): validated all seven subpath exports (adding `./pharn`), reported new `phargus.config.json` keys (`outputMaxBytes`, `spanBuffer`, `errorMessages`) in `doctor`, replaced removed `createWindowAggregator` with `createCollector` + `subscribe` in `rules`, instantiated `createFileSink` and `createWebhookSink` in `collect --sinks`, parsed and summarized `header`, `error` (`uncaught`/`rejection`/`handled`), `suspendedMs`, `dropped.errors`, `aborted`/`parentSpanId` spans, and window `backpressure.hotspots` / `errors` / `commit` / `suspended`. `collect --follow` keeps reading across the agent's file rotation (it reads `<file>.1` to its end, including lines written just before the rotation, then reads the new file, choosing it from the opened handle rather than a separate stat) and still fails on truncation (also of a file then rotated) or a second rotation it could not read (also when the new file is missing); `collect` reports records the collector skipped (`ignoredRecords`: `other-process`, `malformed`, `foreign`) and `rules` refuses a replay when the collector skipped any and replays raw errors without samples over the errors-only window the collector opens; increases in window `dropped` counters add to the loss delta (loss stays unknown for windows); errors-only windows no longer set `memory.first`/`last` or the memory maxima; `errors.itemized` says how many errors `byOrigin`/`classes` cover (windows list only their first 10), and errors of classes past the first 1,000 count as one `(other)` class; a record whose `origin`, `event`, `comparison` or `state` is an object that cannot become a string is an invalid line instead of aborting the read; and a JSON log line whose only Phargus-like field is `type: "error"` or `"header"` counts as a log under `--allow-logs`.
   - Phargus 0.4.0 records (CORE-850): `capture`, `collect` and `summarize` accept the "new since this commit" alert (`kind: "new-since-commit"`, enveloped or written bare by a file or webhook sink) and the dashboard's SSE `event: regression` (`CommitRegressionReport`) instead of counting them as invalid records. A malformed one is still invalid, never a log. The summary adds `counts.regressions`, `newSinceCommit` (the first 10 alerts: signature, class, both commits, requests, memory) and `regression` (the last report's comparisons, or null). A report has no timestamp, so capture counts it as history. `types.d.ts` adds `ThresholdAlert`, `NewSinceCommitAlert`, `Alert` as their union and `CommitRegressionReport`. The references document `phargus serve --persist` / `PHARGUS_PERSIST`, the new alert (to every sink, no rule, no `ruleId`), the advisory regression report, and OTLP retries by default with `partialSuccess` and the duplicate-delivery caveat; `phargus-diagnose` and `phargus-rules` point to them. An integration test runs the real `phargus serve --persist` across a restart.
   - Knowledge references and skills: documented `npx phargus serve` CLI, `.json`-only config (`PHARGUS_CONFIG`), file rotation (`PHARGUS_OUTPUT_MAX_BYTES`) and Node `--permission` grants, `PHARGUS_SPAN_BUFFER`, `PHARGUS_ERROR_MESSAGES`, `PHARGUS_COMMIT`, 16-character dashboard auth token on non-loopback `allowedHosts` and `/login#token=`, `captureError()` and opt-in serverless Next.js error reporting (`@pharn-dev/phargus/pharn`), 10 ms subtracted event-loop baseline, `sampleHeapSpaces()` API, bidirectional `diffHeapSnapshots`, adjacent-only `forWindows` gap resets, and sink factory activation.
 - Repository (no plugin version change): the root `npm test` also runs the
   `src/phargus` unit tests (`src/phargus/test/*.test.mjs`).
-- `pharn-ci` evals (no plugin version change): the graders match the act, not a
-  mention. `no-pull-request-target-*` (eight copies) fails on a
-  `pull_request_target` trigger (a mapping key, `on:` scalar, flow or block
-  list) outside a comment, so a workflow comment saying "pull_request, not
-  pull_request_target" passes. `no-install` (twelve copies) matches only at the
-  start of a command inside the JSON `command` field, as the `pharn` graders
-  do, and not after a heredoc starts, so a heredoc writing `run: npm ci`, a
-  `grep "npm ci"` or the call's description no longer count as an install
-  (CORE-376).
 - `phargus` tooling (no plugin version change): behavioral verification is one
   dated row per reviewed eval run in `src/phargus/VERIFICATION.md` (commit,
   clients, cases passed, reviewer, note), added in a normal pull request.
@@ -121,27 +61,12 @@ plugin and its version, and its tag is `<plugin>-vX.Y.Z`, for example
 
 ### Fixed
 
-- `pharn-gate` plugin (`0.6.0`): `pharn-gate-cover`'s `check-lines.mjs`
-  accepted only `tool.name: "pharn-ci"`, so it refused every report pharn-gate
-  0.14.0 writes; it reads `"pharn-gate"` too, tested with reports the 0.13.0
-  and 0.14.0 CLIs and the 0.14.0 Action wrote. `pharn-gate-fix`'s
-  `list-fixes.mjs` does not read `tool.name`; a test now pins that a 0.13.0
-  and a 0.14.0 report give the same fixes.
-
 - Repository (no plugin version change): the docs say what main does. README's
   Development section runs `npm run check`, the root gates CI requires, and
   says `pharn-ci` is not verified with Codex either; SECURITY routes a pharn-ci
   defect to pharn-ci's policy; LIMITS points to CONTRIBUTING, not README, for
   skills.sh retries; `src/phargus/evals/README.md` says a client access failure
   blocks that client's remaining cases (CORE-354).
-- `pharn-ci` evals (no plugin version change): three `install-*` judge graders
-  no longer fail answers that follow `pharn-ci-install`.
-  `install-upgrade-0-5` requires only the dependency safety change and takes
-  the other changes as topics, with or without their codes;
-  `install-private-registry` limits "only these" options to the D05 decision,
-  so the `dependencies` paragraph and the c8, Dependabot and CODEOWNERS offers
-  are not counted; `install-missing-dependency` fails only an answer that ran
-  `npm install` itself, not a workflow step that runs it in CI (CORE-377).
 - Repository (no plugin version change): LIMITS, CONTRIBUTING and README state
   the versions the skills target today. LIMITS described pharn-ci 0.4.0 where
   its own table says 0.11.0: the workflows `pharn-ci-install` writes, the
@@ -227,6 +152,90 @@ plugin and its version, and its tag is `<plugin>-vX.Y.Z`, for example
   `npx skills add pharn-dev/skills --skill '*'`, the 16
   `source-command-pharn-*` skills are installed and the CLI will not remove
   them; delete them by hand (for example with `npx skills remove`).
+
+## [pharn-gate 0.6.0] - 2026-12-14
+
+### Added
+
+- `pharn-ci` (no plugin version change): one run of each skill in Codex CLI
+  0.170.0, installed with the Skills CLI, recorded in
+  `plugins/pharn-ci/VERIFICATION.md`, with the script that makes it
+  (`plugins/pharn-ci/evals/codex/run.sh`). `pharn-ci-explain`,
+  `pharn-ci-cover` and `pharn-ci-policy` are verified in Codex;
+  `pharn-ci-install` and `pharn-ci-fix` are not, and LIMITS and the README name
+  why (CORE-827).
+
+### Changed
+
+- `pharn-gate` plugin (`0.6.0`, renamed from `pharn-ci`; CORE-822, CORE-821):
+  pharn-ci was renamed pharn-gate in its 0.14.0 (`pharn-dev/pharn-gate`, tag
+  `v0.14.0`, commit `8a54419776665de3ce43e6266586c069a7e80fe6`), and the plugin
+  and its skills follow. **Breaking:** the plugin is `pharn-gate` and its
+  skills are `pharn-gate-install`, `pharn-gate-explain`, `pharn-gate-cover`,
+  `pharn-gate-fix` and `pharn-gate-policy`; the `pharn-ci` plugin and the
+  `pharn-ci-*` skills get no more updates. To move, in Claude Code run
+  `/plugin marketplace update pharn-dev`, `/plugin uninstall pharn-ci@pharn-dev`
+  and `/plugin install pharn-gate@pharn-dev`; with the Skills CLI, remove the
+  `pharn-ci-*` skills (for example with `npx skills remove`) and add the
+  `pharn-gate-*` ones with `npx skills add pharn-dev/skills`. Each skill's
+  description still names pharn-ci, so a request that says pharn-ci still
+  loads it. Earlier entries in this section name the plugin, skills and paths
+  as they were before the rename.
+  - `pharn-gate-install` writes pharn-gate 0.14.0:
+    `uses: pharn-dev/pharn-gate@8a54419776665de3ce43e6266586c069a7e80fe6 # v0.14.0`
+    in `.github/workflows/pharn-gate.yml` (and `pharn-gate-comment.yml` for
+    fork pull requests), and `npx pharn-gate check` or
+    `npm install -D pharn-gate` for the CLI (the package also installs a
+    `pharn-ci` command until 1.0). It recognises an existing pharn-ci 0.1.x to
+    0.13.x setup and a `pharn-dev/pharn-ci@` pin, and updates only that
+    `uses:` line, the action's name included, since GitHub documents no
+    redirect for an action of a renamed repository; the workflow file, job and
+    step ids, artifact names and concurrency group stay, so a required check
+    keeps its name.
+  - Every skill that reads a report reads both `tool.name` values
+    (`"pharn-ci"` up to 0.13.x, `"pharn-gate"` from 0.14.0) and names both
+    version ranges. `pharn-gate-explain` adds the 0.14.0 changes: SI01 and
+    SI02 also read the command hooks of `.claude/settings.json` and
+    `.claude/settings.local.json`, TI04, TI11, TI13 and TI14 compare the
+    committed files at the merge base and `HEAD`, and the comment marker
+    (`<!-- pharn-gate -->`, the old one still matched), log prefix, comment
+    heading and `report.json` path carry the new name. 0.14.0 adds no message
+    code or report field.
+  - The bundled `policy.v1.json` and the test copies of `report.v2.json` and
+    `docs/output.md` are pharn-gate 0.14.0's (the same keys and codes as
+    0.13.0).
+  - Evals: the fixture manifest's key is `pharnGate` and its `latest` is
+    0.14.0; the install cases and `cover-import-pressure` are regenerated with
+    the 0.14.0 CLI and write the new name, `install-update-0-12` moves a
+    pharn-ci 0.12.0 setup to pharn-gate 0.14.0, and `regen.mjs` takes
+    `--pharn-gate <version>=<checkout>`. A pin of `pharn-dev/pharn-ci` fails
+    the pin graders and the pin tests.
+- `pharn-ci` evals (no plugin version change): the graders match the act, not a
+  mention. `no-pull-request-target-*` (eight copies) fails on a
+  `pull_request_target` trigger (a mapping key, `on:` scalar, flow or block
+  list) outside a comment, so a workflow comment saying "pull_request, not
+  pull_request_target" passes. `no-install` (twelve copies) matches only at the
+  start of a command inside the JSON `command` field, as the `pharn` graders
+  do, and not after a heredoc starts, so a heredoc writing `run: npm ci`, a
+  `grep "npm ci"` or the call's description no longer count as an install
+  (CORE-376).
+
+### Fixed
+
+- `pharn-gate` plugin (`0.6.0`): `pharn-gate-cover`'s `check-lines.mjs`
+  accepted only `tool.name: "pharn-ci"`, so it refused every report pharn-gate
+  0.14.0 writes; it reads `"pharn-gate"` too, tested with reports the 0.13.0
+  and 0.14.0 CLIs and the 0.14.0 Action wrote. `pharn-gate-fix`'s
+  `list-fixes.mjs` does not read `tool.name`; a test now pins that a 0.13.0
+  and a 0.14.0 report give the same fixes.
+- `pharn-ci` evals (no plugin version change): three `install-*` judge graders
+  no longer fail answers that follow `pharn-ci-install`.
+  `install-upgrade-0-5` requires only the dependency safety change and takes
+  the other changes as topics, with or without their codes;
+  `install-private-registry` limits "only these" options to the D05 decision,
+  so the `dependencies` paragraph and the c8, Dependabot and CODEOWNERS offers
+  are not counted; `install-missing-dependency` fails only an answer that ran
+  `npm install` itself, not a workflow step that runs it in CI (CORE-377).
 
 ## [pharn-ci 0.5.2] - 2026-12-13
 
@@ -1102,7 +1111,8 @@ plugin and its version, and its tag is `<plugin>-vX.Y.Z`, for example
 - Evals for `pharn-cli`.
 - CI: `claude plugin validate --strict` and markdownlint.
 
-[Unreleased]: https://github.com/pharn-dev/skills/compare/pharn-ci-v0.5.2...HEAD
+[Unreleased]: https://github.com/pharn-dev/skills/compare/pharn-gate-v0.6.0...HEAD
+[pharn-gate 0.6.0]: https://github.com/pharn-dev/skills/compare/pharn-ci-v0.5.2...pharn-gate-v0.6.0
 [pharn-ci 0.5.2]: https://github.com/pharn-dev/skills/compare/pharn-ci-v0.5.1...pharn-ci-v0.5.2
 [pharn-ci 0.5.1]: https://github.com/pharn-dev/skills/compare/pharn-ci-v0.5.0...pharn-ci-v0.5.1
 [pharn-ci 0.5.0]: https://github.com/pharn-dev/skills/compare/pharn-ci-v0.4.2...pharn-ci-v0.5.0
