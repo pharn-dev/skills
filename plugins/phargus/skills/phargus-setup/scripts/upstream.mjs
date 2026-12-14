@@ -4,9 +4,9 @@ import { join, resolve } from 'node:path';
 import { integer, object, positiveInteger, shorten } from './records.mjs';
 
 export const contract = {
-  commit: '0780f447d6fe8be5a354b72908c4d58de9812723',
-  tag: 'v0.3.1',
-  packageVersion: '0.3.1',
+  commit: 'ad343bc810e775da782c5893c08da42e9bd4afb4',
+  tag: 'v0.4.0',
+  packageVersion: '0.4.0',
   minimumNode: '22.18.0',
 };
 

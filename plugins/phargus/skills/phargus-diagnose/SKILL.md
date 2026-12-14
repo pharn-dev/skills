@@ -21,7 +21,9 @@ Use [tools](references/tools.md) to capture or summarize the available source.
 3. Compare affected and normal periods. Correlate request duration, aborted requests
    and recorded errors (`traceId`, `commits`) with event loop, GC, memory and
    backpressure. Retrieve raw data if SSE lacks necessary details (such as `external`,
-   `arrayBuffers`, `gc.kinds`, or complete per-sample hotspots).
+   `arrayBuffers`, `gc.kinds`, or complete per-sample hotspots). After a deploy, read
+   the summary's `regression` and `newSinceCommit` as advisory pointers to a commit, not
+   proof of cause (references/diagnosis.md).
 4. Separate measured observations from hypotheses. Inspect plausible application code
    only when evidence points there; preserve alternatives and uncertainty.
 5. Propose the smallest next experiment. When a fix is part of the user's request,

@@ -234,7 +234,7 @@ reviewed eval run is recorded yet for the current `phargus` content; see its
 | Plugin | Agents | Operates |
 | ------ | ------ | -------- |
 | `pharn-ci` | Claude Code. Codex not verified. | pharn-ci 0.1.x (Report v1) to 0.13.x (Report v2: test integrity, org policy, agent-config secrets, prompt-injection and dependency checks, fix hints, a private registry allow-list): the Action `pharn-dev/pharn-ci` and the `pharn-ci check` CLI. The `pharn-ci-install`, `pharn-ci-cover`, `pharn-ci-policy` and `pharn-ci-fix` helpers need Node 22 or later; `pharn-ci-install` writes workflows for pharn-ci 0.13.0 (`node24` Actions runners), pinned to the commit of tag v0.13.0. |
-| `phargus` | Codex and Claude Code. No reviewed eval run recorded for 0.2.0; see the [verification record](src/phargus/VERIFICATION.md). | `@pharn-dev/phargus` 0.3.x from npm (tested: 0.3.1, tag v0.3.1), pinned in [compatibility.json](src/phargus/compatibility.json). Node 22.18.0 or later. |
+| `phargus` | Codex and Claude Code. No reviewed eval run recorded for 0.2.0; see the [verification record](src/phargus/VERIFICATION.md). | `@pharn-dev/phargus` 0.4.x from npm (tested: 0.4.0, tag v0.4.0), pinned in [compatibility.json](src/phargus/compatibility.json). Node 22.18.0 or later. |
 
 **Plugin versions and tool versions move separately.** The badges above show
 each plugin's own version. The tool version a plugin was written for is stated

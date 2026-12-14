@@ -1,13 +1,13 @@
 # Tested Phargus contract
 
 Tested against [pharn-dev/phargus](https://github.com/pharn-dev/phargus) release tag
-v0.3.1 (commit 0780f447d6fe8be5a354b72908c4d58de9812723), package @pharn-dev/phargus
-version 0.3.1, on Node >=22.18.0. The package is published on npm. The helpers accept
-installed versions >=0.3.1 <0.4.0; 0.3.1 is the tested release, and a later 0.3.x
+v0.4.0 (commit ad343bc810e775da782c5893c08da42e9bd4afb4), package @pharn-dev/phargus
+version 0.4.0, on Node >=22.18.0. The package is published on npm. The helpers accept
+installed versions >=0.4.0 <0.5.0; 0.4.0 is the tested release, and a later 0.4.x
 patch is accepted without having been tested here.
 
 Install the tested release from npm in the application:
-npm install @pharn-dev/phargus@0.3.1. Without registry access, build the tag from
+npm install @pharn-dev/phargus@0.4.0. Without registry access, build the tag from
 source (see setup) and install its tarball. The tools take --project pointing to that
 application and optionally --phargus-package for an explicitly installed package alias.
 Resolve modules there, not in the skill checkout. Doctor resolves exports without

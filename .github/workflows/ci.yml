@@ -144,7 +144,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: pharn-dev/phargus
-          ref: 0780f447d6fe8be5a354b72908c4d58de9812723 # v0.3.1
+          ref: ad343bc810e775da782c5893c08da42e9bd4afb4 # v0.4.0
           path: src/phargus/.cache/phargus-source
           persist-credentials: false
       - run: npm run prepare:integration -- --source .cache/phargus-source

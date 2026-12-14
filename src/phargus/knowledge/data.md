@@ -13,7 +13,7 @@ Raw agent NDJSON has four record formats:
   `code`, `message` (only if `PHARGUS_ERROR_MESSAGES` is on), `traceId`, and `frames`.
 
 Persisted collector NDJSON contains closed windows. Captures wrap validated records as
-`{ event: header|sample|window|span|error|alert, data: originalRecord }`.
+`{ event: header|sample|window|span|error|alert|regression, data: originalRecord }`.
 
 All event loop delays, GC pauses, backpressure stalls and span durationNs are integer
 nanoseconds. Divide by 1,000,000 for milliseconds. Event-loop figures have the 10 ms
@@ -73,7 +73,7 @@ in-process if needed). Collector windows retain heap/RSS last/max, aggregate GC 
 backpressure figures, top-5 `backpressure.hotspots` per window, the last sample's
 cumulative `dropped` counters, optional `commit`, optional `suspended` counts, and
 optional `errors` (`count` plus the first 10 items with `signature` and any
-`signatureFlags`). SSE sends windows, alerts and spans, omitting `memory.heapTotal`,
+`signatureFlags`). SSE sends windows, alerts, spans and (Phargus 0.4+) regression reports, omitting `memory.heapTotal`,
 `memory.external`, `memory.arrayBuffers`, `gc.kinds`, `eventLoop.min`, `eventLoop.p50`,
 and hotspots beyond the top 5 per window. Ask for raw NDJSON when a conclusion requires
 external memory, GC kinds or complete per-sample call sites.
@@ -108,6 +108,20 @@ carries zeros for memory and counters it never measured; summaries skip it for m
 Empty histograms can report zero. An absent span is not proof that no request ran.
 Counters do not expose every source of missing traces, and the collector's ring buffers
 can have evicted earlier records. A zero loss delta is not a guarantee of tracing coverage.
+
+Alerts come in two kinds. A threshold alert has no `kind` and carries `ruleId`, `metric`,
+`comparison`, `threshold`, `observed` and `state` (firing or resolved). A "new since this
+commit" alert (Phargus 0.4+, `kind: "new-since-commit"`, always firing) says an error
+`signature` and `class` were seen on `commit` and not on `previousCommit`, once the commit
+had served `requests` (at least 100) requests. It carries no message or path. `memory` is
+`persisted` when `phargus serve --persist` kept the previous commit's windows across a
+restart, and `since-start` otherwise. A `regression` event (Phargus 0.4+) is
+`{ advisory: true, comparisons }`: per measure (`eventLoop.p99` in ns, `heapAfterGc` in
+bytes) a `verdict` (`regression`, `no-regression` or `not-enough-data`) and each commit's
+median `value` and `windows`. It has no timestamp, so capture counts it as history. The
+summary counts both (`counts.alerts`, `counts.regressions`), lists the first 10
+new-since-commit alerts in `newSinceCommit` and keeps the last report's comparisons in
+`regression` (null when none was seen).
 
 SSE begins with a snapshot, then streams updates and heartbeat comments. It has no
 history-boundary marker or event ids. History classification uses event timestamps

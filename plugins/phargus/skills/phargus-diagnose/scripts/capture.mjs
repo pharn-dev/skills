@@ -32,6 +32,9 @@ export function eventEnd(record, intervalMs) {
       return record.data.timestamp;
     case 'alert':
       return record.data.windowEnd;
+    case 'regression':
+      // A report has no time of its own; the dashboard replays the last one to each new client.
+      return 0;
   }
 }
 

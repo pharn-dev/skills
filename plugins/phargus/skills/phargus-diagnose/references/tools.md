@@ -38,7 +38,7 @@ and reading continues after it; SSE responses have a 64 MiB cap. --allow-logs al
 unrelated log lines, including JSON logs such as winston or pino lines, while continuing to
 report malformed Phargus records: a JSON object with a numeric timestamp or start, an object
 eventLoop, type "span", type "header" with a numeric pid or commitIgnored, type "error" with
-an agent origin (uncaught, rejection, handled) or a frames array, a string ruleId or a Phargus
+an agent origin (uncaught, rejection, handled) or a frames array, a string ruleId, kind "new-since-commit", or a Phargus
 event envelope, and recognizable truncated Phargus JSON. A log line whose only Phargus-like
 field is type "error" or "header" is a log. A capture manifest whose quality.invalidRecords or
 quality.ignoredLogs is not a non-negative integer is refused.
@@ -83,7 +83,8 @@ and windowMs to match. Actual duration and sample coverage must agree within 5%;
 also checks them against the declared duration and sampling interval. Record revision/config
 labels too to explain the intended change. Summaries reject mixed sample/window input,
 align request metrics with runtime coverage, fold hotspots from both raw samples and
-collector windows, and report observed commits, error counts/origins/classes and
+collector windows, and report observed commits, the first 10 new-since-commit alerts and
+the last regression report, error counts/origins/classes and
 observedAbortedRequests (errors.byOrigin and errors.classes cover errors.itemized of
 errors.count: every raw error line, but only the first 10 a window lists); requests reports excluded spans and their separate overall period.
 requests.routes lists up to 20 method+path entries (count, p50Ns, p99Ns, maxNs,

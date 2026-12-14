@@ -5,24 +5,24 @@ if Phargus is already installed. Otherwise install the tested release from npm:
 
 ```bash
 cd /app
-npm install @pharn-dev/phargus@0.3.1
+npm install @pharn-dev/phargus@0.4.0
 ```
 
 Respect the application's existing package manager and lockfile; for example
-pnpm add @pharn-dev/phargus@0.3.1 or yarn add @pharn-dev/phargus@0.3.1. If the registry
+pnpm add @pharn-dev/phargus@0.4.0 or yarn add @pharn-dev/phargus@0.4.0. If the registry
 is unavailable, build the release tag from source and install its tarball:
 
 ```bash
-git clone --branch v0.3.1 --depth 1 https://github.com/pharn-dev/phargus.git /chosen/source/phargus
+git clone --branch v0.4.0 --depth 1 https://github.com/pharn-dev/phargus.git /chosen/source/phargus
 cd /chosen/source/phargus
 npm ci
 npm pack
 cd /app
-npm install /chosen/source/phargus/pharn-dev-phargus-0.3.1.tgz
+npm install /chosen/source/phargus/pharn-dev-phargus-0.4.0.tgz
 ```
 
 The source Phargus repository itself uses npm. If the user already supplied a compatible
-tarball (version >=0.3.1 <0.4.0), use it.
+tarball (version >=0.4.0 <0.5.0), use it.
 
 Load the agent before application code. CommonJS: node --require @pharn-dev/phargus/agent app.cjs.
 ESM: node --import @pharn-dev/phargus/agent app.mjs. Adapt wrappers such as tsx or
@@ -43,8 +43,8 @@ RENDER_GIT_COMMIT, RAILWAY_GIT_COMMIT_SHA, HEROKU_BUILD_COMMIT and HEROKU_SLUG_C
 Configuration files are JSON only: phargus.config.json in the working directory or an
 explicit .json path in PHARGUS_CONFIG (which never falls back). phargus.config.js is
 no longer read and emits a warning if present. Unknown PHARGUS_* variables warn (except
-CLI variables PHARGUS_TOKEN, PHARGUS_DEBUG, PHARGUS_REPO_ROOT, PHARGUS_PHARN_KEY and
-PHARGUS_PHARN_URL); invalid config values disable collection while the application
+CLI variables PHARGUS_TOKEN, PHARGUS_DEBUG, PHARGUS_REPO_ROOT, PHARGUS_PERSIST,
+PHARGUS_PHARN_KEY and PHARGUS_PHARN_URL); invalid config values disable collection while the application
 continues. Check stderr as well as startup.
 
 The agent does not launch a dashboard. Two collector paths are supported:
@@ -55,6 +55,12 @@ The agent does not launch a dashboard. Two collector paths are supported:
    --token / PHARGUS_TOKEN, --allowed-host, --window-ms, --max-line-bytes,
    --alert '<metric><op><threshold>[:<windows>]' (repeatable), and
    --repo-root / PHARGUS_REPO_ROOT to symbolize error frames through source maps.
+   Phargus 0.4+ adds --persist <file> / PHARGUS_PERSIST: each closed window is appended to
+   the file (at most 16 MiB, mode 0600) and restored when serve starts, so a serve that
+   restarts on each deploy keeps the previous commit's windows. Without it, the first
+   commit after a restart is a baseline: no "new since this commit" alert and no
+   regression report until a later commit. A path that is not a file in an existing
+   directory exits 1 before anything binds.
 2. Application-owned helper (`.phargus/tools/phargus.mjs collect --follow`): copy the
    entire bundled scripts directory to an application-owned location such as
    .phargus/tools, preserving sibling modules, and add an npm script invoking it. Use

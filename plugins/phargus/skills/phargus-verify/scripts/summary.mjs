@@ -17,6 +17,7 @@ import {
 /** @typedef {import('./types.js').Route} Route */
 /** @typedef {import('./types.js').IntervalSource} IntervalSource */
 /** @typedef {import('./types.js').ErrorOrigin} ErrorOrigin */
+/** @typedef {import('./types.js').NewSinceCommit} NewSinceCommit */
 
 /** @param {number[]} values @param {number} p */
 export function percentile(values, p) {
@@ -40,6 +41,7 @@ function median(values) {
 
 const ROUTE_LIMIT = 20;
 const ERROR_CLASS_LIMIT = 20;
+const NEW_SINCE_COMMIT_LIMIT = 10;
 const TRACKED_ERROR_CLASSES = 1000;
 const TRACKED_COMMITS = 100;
 
@@ -111,7 +113,17 @@ function routeBreakdown(groups, names) {
 export async function summarizeEvents(events, source, status, intervalMs, intervalSource) {
   const origin = intervalSource ?? (intervalMs === undefined ? 'default' : 'flag');
   intervalMs ??= 1000;
-  const counts = { samples: 0, windows: 0, spans: 0, alerts: 0, headers: 0, errors: 0 };
+  const counts = {
+    samples: 0,
+    windows: 0,
+    spans: 0,
+    alerts: 0,
+    headers: 0,
+    errors: 0,
+    regressions: 0,
+  };
+  /** @type {NewSinceCommit[]} */ const newSinceCommit = [];
+  /** @type {Summary['regression']} */ let regression = null;
   /** @type {Record<string, number>} */ const raw = {};
   /** @type {Record<string, number>} */ const aggregate = {};
   // Per span only numbers/flags are kept, in parallel arrays: start (ms), duration (ns), status, route id, aborted.
@@ -286,7 +298,28 @@ export async function summarizeEvents(events, source, status, intervalMs, interv
       addCommit(record.data.commit);
       spanStart = Math.min(spanStart, startMs);
       spanEnd = Math.max(spanEnd, endMs);
-    } else counts.alerts += 1;
+    } else if (record.event === 'regression') {
+      counts.regressions += 1;
+      // Each report is a fresh comparison of the two latest commits: the last one stands.
+      regression = record.data.comparisons.map((item) => ({
+        measure: item.measure,
+        verdict: item.verdict,
+        previous: { ...item.previous, commit: cut(item.previous.commit) },
+        current: { ...item.current, commit: cut(item.current.commit) },
+      }));
+    } else {
+      counts.alerts += 1;
+      const alert = record.data;
+      if ('kind' in alert && newSinceCommit.length < NEW_SINCE_COMMIT_LIMIT)
+        newSinceCommit.push({
+          signature: cut(alert.signature),
+          class: cut(alert.class),
+          commit: cut(alert.commit),
+          previousCommit: cut(alert.previousCommit),
+          requests: alert.requests,
+          memory: alert.memory,
+        });
+    }
   }
   const metrics = counts.samples ? raw : aggregate;
   const mean =
@@ -374,6 +407,8 @@ export async function summarizeEvents(events, source, status, intervalMs, interv
     },
     hotspots: [...sites.values()].sort((a, b) => b.totalStall - a.totalStall).slice(0, 20),
     commits: [...commitSet],
+    newSinceCommit,
+    regression,
     errors: {
       count: totalErrors,
       itemized: itemizedErrors,

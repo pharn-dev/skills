@@ -31,6 +31,13 @@ has no CPU profiler or outgoing dependency spans.
   window; retrieve raw NDJSON if complete per-sample call sites are needed), identify the
   stream writer and inspect write/drain handling. A site indicates a write stall, not a
   proven bottleneck.
+- A deploy is suspected: a `regression` report (Phargus 0.4+, SSE `event: regression`,
+  summary `regression`) compares the median event-loop p99 and heap after GC of the
+  running commit with the previous one. It is advisory: `not-enough-data` until both
+  commits have 20 windows, and `regression` needs a rise of 25 % and 5 ms (p99) or 16 MiB
+  (heap). A commit is where a change was seen, not proof that its code caused it; traffic
+  shifts between commits too. `newSinceCommit` names error signatures first seen on the
+  new commit. Read `memory: "since-start"` as "the collector restarted and kept no history".
 - RSS rises: separate heap from external/arrayBuffers using raw data before calling it
   a JavaScript leak. Collector windows do not contain `external` or `arrayBuffers`.
 

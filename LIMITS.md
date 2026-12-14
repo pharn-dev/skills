@@ -8,7 +8,7 @@
 | `phargus` | Targets Codex and Claude Code. No reviewed eval run is recorded for the current content. See the [verification record](src/phargus/VERIFICATION.md). | The tested runtime release (tag and commit), the accepted package versions, and the minimum Node version are in [compatibility.json](src/phargus/compatibility.json). CI targets Node 22.18.0 and 24. |
 
 The runtime is `@pharn-dev/phargus`, published on npm. The skills are tested against
-0.3.1 (tag v0.3.1); the helpers accept `>=0.3.1 <0.4.0`, so a later 0.3.x patch is
+0.4.0 (tag v0.4.0); the helpers accept `>=0.4.0 <0.5.0`, so a later 0.4.x patch is
 accepted without having been tested here. Follow the
 [tested installation contract](src/phargus/knowledge/compatibility.md). Runtime checks establish exports
 and package version, but do not authenticate the source commit of an
