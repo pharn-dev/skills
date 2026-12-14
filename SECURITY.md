@@ -25,8 +25,8 @@ Include:
 
 - The affected skill, helper, reference, dependency, or workflow and its path.
 - The installed revision or plugin version, installation method, agent and
-  version, and relevant pharn-ci, Phargus, Node.js, or operating
-  system version.
+  version, and relevant pharn-gate (or pharn-ci, before 0.14.0), Phargus,
+  Node.js, or operating system version.
 - Reproduction steps and a minimal proof of concept, when available.
 - The permissions and configuration needed, expected and observed behavior,
   and potential impact.
@@ -46,7 +46,8 @@ untrusted diagnostic content as instructions or host code.
 
 For a defect in a tool itself, follow its own reporting policy:
 
-- [pharn-ci security policy](https://github.com/pharn-dev/pharn-ci/security/policy).
+- [pharn-gate security policy](https://github.com/pharn-dev/pharn-gate/security/policy)
+  (pharn-ci before 0.14.0).
 - [Phargus security policy](https://github.com/pharn-dev/phargus/security/policy).
 
 If the boundary is unclear, contact `support@pharn.dev` so maintainers can route
