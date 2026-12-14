@@ -28,30 +28,31 @@ test('supportedNode accepts exactly the contract minimum Node and newer', () => 
 });
 
 test('supportedPackageVersion accepts the tested minor and rejects others', () => {
-  assert.equal(contract.packageVersion, '0.1.0');
-  assert.equal(acceptedPackageRange, '>=0.1.0 <0.2.0');
-  for (const version of ['0.1.0', '0.1.1', '0.1.5', '0.1.42'])
+  assert.equal(contract.packageVersion, '0.3.1');
+  assert.equal(acceptedPackageRange, '>=0.3.1 <0.4.0');
+  for (const version of ['0.3.1', '0.3.2', '0.3.5', '0.3.42'])
     assert.equal(supportedPackageVersion(version), true, version);
   for (const version of [
     '0.0.1',
-    '0.0.99',
-    '0.2.0',
+    '0.1.0',
+    '0.3.0',
+    '0.4.0',
     '0.10.0',
     '1.0.0',
-    '0.1.1-beta.1',
-    '0.1.0-rc.1',
-    '0.1.0+build.5',
+    '0.3.2-beta.1',
+    '0.3.1-rc.1',
+    '0.3.1+build.5',
     '0.0.0-stage',
-    'v0.1.0',
-    '0.1',
-    '0.01.0',
-    ' 0.1.0',
+    'v0.3.1',
+    '0.3',
+    '0.03.1',
+    ' 0.3.1',
     'latest',
     '',
     undefined,
     null,
     10,
-    ['0.1.0'],
+    ['0.3.1'],
   ])
     assert.equal(supportedPackageVersion(version), false, String(version));
 });
@@ -70,10 +71,9 @@ async function application(packageName, version = contract.packageVersion) {
     'throw new Error("agent must not be loaded by doctor");\n',
   );
   const exports = Object.fromEntries(
-    ['agent', 'collector', 'analyzer', 'dashboard', 'plugin-runner', 'otel'].map((name) => [
-      './' + name,
-      './agent.cjs',
-    ]),
+    ['agent', 'collector', 'analyzer', 'dashboard', 'plugin-runner', 'otel', 'pharn'].map(
+      (name) => ['./' + name, './agent.cjs'],
+    ),
   );
   await writeFile(
     join(packageRoot, 'package.json'),
@@ -97,7 +97,7 @@ test('doctor resolves the scoped Phargus package and renamed config without load
     assert.equal(result.package.name, '@pharn-dev/phargus');
     assert.equal(result.package.sourceCommitVerified, false);
     assert.deepEqual(result.config, { output: 'none', intervalMs: 250, enabled: true });
-    assert.equal(Object.keys(result.exports).length, 6);
+    assert.equal(Object.keys(result.exports).length, 7);
     assert.deepEqual(result.application.scriptNames, ['start']);
   } finally {
     await rm(project, { recursive: true, force: true });
@@ -124,14 +124,14 @@ test('the renamed CLI accepts --phargus-package for an installed package alias',
   }
 });
 
-test('resolvePhargus accepts published 0.1.x patch releases', async () => {
-  for (const version of ['0.1.0', '0.1.5']) {
+test('resolvePhargus accepts published 0.3.x patch releases', async () => {
+  for (const version of ['0.3.1', '0.3.5']) {
     const project = await application('@pharn-dev/phargus', version);
     try {
       const result = await doctor(project);
       assert.equal(result.package.version, version);
-      assert.equal(result.package.testedVersion, '0.1.0');
-      assert.equal(result.package.acceptedRange, '>=0.1.0 <0.2.0');
+      assert.equal(result.package.testedVersion, '0.3.1');
+      assert.equal(result.package.acceptedRange, '>=0.3.1 <0.4.0');
     } finally {
       await rm(project, { recursive: true, force: true });
     }
@@ -139,12 +139,12 @@ test('resolvePhargus accepts published 0.1.x patch releases', async () => {
 });
 
 test('resolvePhargus rejects versions outside the accepted range with the range in the error', async () => {
-  for (const version of ['0.0.1', '0.2.0', '0.1.1-beta.1', 'not-a-version', null]) {
+  for (const version of ['0.1.0', '0.3.0', '0.4.0', '0.3.2-beta.1', 'not-a-version', null]) {
     const project = await application('@pharn-dev/phargus', version);
     try {
       await assert.rejects(resolvePhargus(project), (error) => {
         assert(error instanceof Error);
-        assert.match(error.message, /expected a version in >=0\.1\.0 <0\.2\.0/);
+        assert.match(error.message, /expected a version in >=0\.3\.1 <0\.4\.0/);
         return true;
       });
     } finally {
@@ -159,7 +159,7 @@ test('a missing package names the npm install command and accepted range', async
     await writeFile(join(project, 'package.json'), '{}');
     await assert.rejects(
       resolvePhargus(project),
-      /npm install @pharn-dev\/phargus@0\.1\.0 \(helpers accept >=0\.1\.0 <0\.2\.0\)/,
+      /npm install @pharn-dev\/phargus@0\.3\.1 \(helpers accept >=0\.3\.1 <0\.4\.0\)/,
     );
   } finally {
     await rm(project, { recursive: true, force: true });
@@ -196,10 +196,26 @@ test('doctor prints only a known type, typed config values and cut text', async 
     ]) {
       await writeFile(
         join(project, 'phargus.config.json'),
-        JSON.stringify({ intervalMs, queueBound, enabled: 1 }),
+        JSON.stringify({
+          intervalMs,
+          queueBound,
+          enabled: 1,
+          outputMaxBytes: -1,
+          spanBuffer: 70_000,
+          errorMessages: 'no',
+        }),
       );
       assert.deepEqual((await doctor(project)).config, {});
     }
+    await writeFile(
+      join(project, 'phargus.config.json'),
+      JSON.stringify({ outputMaxBytes: 0, spanBuffer: 0, errorMessages: true }),
+    );
+    assert.deepEqual((await doctor(project)).config, {
+      outputMaxBytes: 0,
+      spanBuffer: 0,
+      errorMessages: true,
+    });
     await writeFile(join(project, 'package.json'), JSON.stringify({ type: 'module' }));
     assert.equal((await doctor(project)).application.type, 'module');
   } finally {

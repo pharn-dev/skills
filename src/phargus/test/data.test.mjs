@@ -10,9 +10,10 @@ import {
   summarizeEvents,
   summarizeFile,
   compareSummaries,
+  evidenceProblems,
   percentage,
 } from '../runtime/summary.mjs';
-import { sample, span, window, ndjson, conditions } from './fixtures.mjs';
+import { sample, span, window, header, errorRecord, ndjson, conditions } from './fixtures.mjs';
 
 const cli = fileURLToPath(new URL('../runtime/phargus.mjs', import.meta.url));
 
@@ -20,10 +21,25 @@ test('validates every supported record and retains cumulative loss counters', ()
   assert.equal(parseRecord(sample(0))?.event, 'sample');
   assert.equal(parseRecord(span(0))?.event, 'span');
   assert.equal(parseRecord(window(0))?.event, 'window');
+  assert.equal(parseRecord(header())?.event, 'header');
+  assert.equal(parseRecord(errorRecord(1000))?.event, 'error');
   assert.equal(parseRecord({ event: 'window', data: window(0) })?.event, 'window');
   assert.equal(parseRecord({ ...window(0), end: 0 }), null);
   assert.equal(parseRecord({ ...sample(0), dropped: { samples: -1, spans: 0 } }), null);
+  assert.equal(parseRecord({ ...sample(0), dropped: { samples: 0, spans: 0, errors: -1 } }), null);
   assert.equal(parseRecord({ ...sample(0), eventLoop: { max: '100 ms' } }), null);
+  assert.equal(parseRecord({ type: 'header', pid: 'bad' }), null);
+  assert.equal(
+    parseRecord({
+      type: 'error',
+      pid: 1,
+      timestamp: 1000,
+      origin: 'other',
+      class: 'Error',
+      frames: [],
+    }),
+    null,
+  );
 });
 
 test('preserves nanoseconds, max-of-sample-p99 and observed request percentiles', async () => {
@@ -201,12 +217,24 @@ test('allowed structured logs are logs; malformed Phargus records stay invalid',
     for (const shaped of [
       { eventLoop: {} },
       { type: 'span' },
+      { type: 'header', pid: -1 },
+      { type: 'header', commitIgnored: 1 },
+      { type: 'error', timestamp: 1000 },
+      { type: 'error', origin: 'handled' },
+      { type: 'error', frames: [] },
       { start: 1 },
       { ruleId: 'r' },
       { event: 'window', data: {} },
     ])
       assert.equal(classifyLine(JSON.stringify(shaped)).kind, 'invalid');
-    for (const log of [{ event: 'login', data: {} }, { start: 'now' }, [1]])
+    for (const log of [
+      { event: 'login', data: {} },
+      { start: 'now' },
+      [1],
+      // Application logs use "error" and "header" as types too.
+      { type: 'error', msg: 'database unavailable', origin: 'db' },
+      { type: 'header', title: 'Welcome' },
+    ])
       assert.equal(classifyLine(JSON.stringify(log)).kind, 'log');
   });
 });
@@ -226,4 +254,231 @@ test('comparison requires matching recorded conditions; zero baseline has no per
   assert(compareSummaries(before, after).reasons.includes('different condition: requests'));
   assert.equal(percentage(0, 100), null);
   assert.equal(percentage(100, 50), -50);
+});
+
+test('summarizes 0.3.x header, error, suspendedMs, dropped.errors, aborted spans and window hotspots', async () => {
+  const raw = [
+    header({ commit: 'ABCDEF012345' }),
+    sample(1000, { pid: 1234, dropped: { samples: 0, spans: 0 } }),
+    sample(7000, {
+      pid: 1234,
+      suspendedMs: 5000,
+      eventLoop: { min: 0, max: 0, mean: 0, p50: 0, p99: 0 },
+      dropped: { samples: 0, spans: 0, errors: 2 },
+    }),
+    sample(8000, { pid: 1234, dropped: { samples: 0, spans: 0, errors: 5 } }),
+    span(1000, 50_000_000, { aborted: true, parentSpanId: 'b'.repeat(16) }),
+    errorRecord(1500, { origin: 'handled', class: 'TypeError', traceId: 'a'.repeat(32) }),
+    errorRecord(2000, { origin: 'uncaught', class: 'RangeError' }),
+  ];
+  async function* rawEvents() {
+    for (const value of raw) {
+      const record = parseRecord(value);
+      assert(record, 'expected valid 0.3.x record');
+      yield record;
+    }
+  }
+  const summary = await summarizeEvents(rawEvents(), 'raw-031', quality());
+  assert.equal(summary.counts.headers, 1);
+  assert.equal(summary.counts.errors, 2);
+  assert.deepEqual(summary.commits, ['abcdef012345']);
+  assert.equal(summary.errors.count, 2);
+  assert.equal(summary.errors.itemized, 2);
+  assert.deepEqual(summary.errors.byOrigin, { uncaught: 1, rejection: 0, handled: 1 });
+  assert.deepEqual(summary.errors.classes, [
+    { class: 'RangeError', count: 1 },
+    { class: 'TypeError', count: 1 },
+  ]);
+  assert.equal(summary.metrics.observedAbortedRequests, 1);
+  // Suspended sample does not count as a gap or stall and does not dilute eventLoopMeanNs.
+  assert.equal(summary.quality.gaps, 0);
+  assert.equal(summary.quality.stalledSamples, 0);
+  assert.equal(summary.quality.suspendedSamples, 1);
+  assert.equal(summary.quality.suspendedMs, 5000);
+  assert.equal(summary.metrics.eventLoopMeanNs, 10_000_000);
+  assert.equal(summary.quality.loss.delta.errors, 5);
+  const problems = evidenceProblems(summary);
+  assert(problems.includes('process was suspended during measurement'));
+  assert(problems.includes('records were dropped'));
+
+  // Window records with hotspots, errors, commit and suspended metadata.
+  const win = {
+    ...window(0),
+    commit: 'deadbeef',
+    backpressure: {
+      events: 2,
+      totalStall: 6_000_000,
+      maxStall: 4_000_000,
+      hotspots: [
+        { site: '/app/writer.js:10:2', events: 2, totalStall: 6_000_000, maxStall: 4_000_000 },
+      ],
+    },
+    suspended: { count: 1, totalMs: 2500 },
+    count: 2,
+    errors: {
+      count: 3,
+      items: [
+        {
+          timestamp: 500,
+          origin: /** @type {const} */ ('rejection'),
+          class: 'Error',
+          frames: [{ file: '/app/job.js', line: 9, column: 3 }],
+          signature: 'sig-1',
+        },
+      ],
+    },
+  };
+  async function* windowEvents() {
+    const record = parseRecord(win);
+    assert(record);
+    yield record;
+  }
+  const winSummary = await summarizeEvents(windowEvents(), 'window-031', quality());
+  assert.equal(winSummary.hotspots.length, 1);
+  assert.equal(winSummary.hotspots[0].site, '/app/writer.js:10:2');
+  assert.deepEqual(winSummary.commits, ['deadbeef']);
+  assert.equal(winSummary.counts.errors, 3);
+  assert.equal(winSummary.errors.count, 3);
+  assert.equal(winSummary.errors.itemized, 1);
+  assert.equal(winSummary.errors.byOrigin.rejection, 1);
+  assert.equal(winSummary.quality.suspendedSamples, 1);
+  assert.equal(winSummary.quality.suspendedMs, 2500);
+  assert.equal(winSummary.metrics.eventLoopMeanNs, 10_000_000);
+});
+
+test('window dropped counters add observed loss, never make loss known, and skip errors-only windows', async () => {
+  /** @param {number} start @param {import('../runtime/types.js').LossCounters} dropped @param {number} [count] */
+  const lossy = (start, dropped, count = 1) => ({ ...window(start), count, dropped });
+  async function* events() {
+    // An errors-only window reports zero counters it never read; the next window's counters
+    // are historical, not loss within this recording.
+    for (const data of [
+      lossy(0, { samples: 0, spans: 0 }, 0),
+      lossy(1000, { samples: 5, spans: 1 }),
+      lossy(2000, { samples: 7, spans: 1, errors: 2 }),
+      lossy(3000, { samples: 1, spans: 0 }),
+    ]) {
+      const record = parseRecord(data);
+      assert(record, 'expected a valid window');
+      yield record;
+    }
+  }
+  const summary = await summarizeEvents(events(), 'windows', quality());
+  assert.equal(summary.quality.loss.known, false);
+  assert.equal(summary.quality.loss.initial, null);
+  // 5 -> 7 adds 2 samples and 2 errors; 7 -> 1 is a reset that restarts from 0 (1 sample).
+  assert.deepEqual(summary.quality.loss.delta, { samples: 3, spans: 0, errors: 2 });
+  assert.equal(summary.quality.loss.resets, 1);
+  assert(evidenceProblems(summary).includes('records were dropped'));
+});
+
+test('errors-only windows leave memory alone and window error breakdowns are itemized', async () => {
+  const item = {
+    timestamp: 500,
+    origin: /** @type {const} */ ('handled'),
+    class: 'TypeError',
+    frames: [{ file: '/app/handler.js', line: 42, column: 7 }],
+    signature: 'sig',
+  };
+  const errorsOnly = {
+    ...window(0),
+    count: 0,
+    eventLoop: { max: 0, p99: 0, mean: 0 },
+    memory: { heapUsedLast: 0, heapUsedMax: 0, rssLast: 0, rssMax: 0 },
+    gc: { count: 0, totalPause: 0, maxPause: 0 },
+    backpressure: { events: 0, totalStall: 0, maxStall: 0 },
+    errors: { count: 15, items: Array.from({ length: 10 }, () => item) },
+  };
+  async function* events() {
+    for (const data of [errorsOnly, window(1000), window(2000)]) {
+      const record = parseRecord(data);
+      assert(record, 'expected a valid window');
+      yield record;
+    }
+  }
+  const summary = await summarizeEvents(events(), 'windows', quality());
+  assert.deepEqual(summary.memory.first, { heapUsed: 1024, rss: 8192 });
+  assert.deepEqual(summary.memory.last, { heapUsed: 1024, rss: 8192 });
+  assert.equal(summary.errors.count, 15);
+  assert.equal(summary.errors.itemized, 10);
+  assert.equal(summary.errors.byOrigin.handled, 10);
+  assert.deepEqual(summary.errors.classes, [{ class: 'TypeError', count: 10 }]);
+});
+
+test('a field whose string conversion throws makes the line invalid; reading continues', async () => {
+  const noString = { toString: null };
+  const badError = { ...errorRecord(1000), origin: noString };
+  const badItem = { timestamp: 500, origin: noString, class: 'E', frames: [], signature: 's' };
+  const alert = {
+    ruleId: 'r',
+    metric: 'eventLoop.p99',
+    threshold: 1,
+    observed: 2,
+    windowStart: 0,
+    windowEnd: 1,
+  };
+  for (const value of [
+    badError,
+    { type: 'error', origin: noString, frames: [] },
+    { ...window(0), errors: { count: 1, items: [badItem] } },
+    { event: 'alert', data: { ...alert, comparison: noString, state: 'firing' } },
+    { event: 'alert', data: { ...alert, comparison: '>', state: noString } },
+  ])
+    assert.equal(classifyLine(JSON.stringify(value)).kind, 'invalid');
+  assert.equal(classifyLine(JSON.stringify({ event: noString, data: {} })).kind, 'log');
+  await withDirectory(async (directory) => {
+    const path = join(directory, 'bad-origin.ndjson');
+    await writeFile(path, ndjson([sixSamples[0], badError, sixSamples[1]]));
+    const summary = await summarizeFile(path);
+    assert.equal(summary.counts.samples, 2);
+    assert.equal(summary.quality.invalidRecords, 1);
+  });
+});
+
+test('errors of classes past the first 1,000 are counted as one (other) class', async () => {
+  const values = [
+    ...Array.from({ length: 1000 }, (_, i) => errorRecord(i, { class: 'OneOff' + i })),
+    ...Array.from({ length: 2000 }, (_, i) => errorRecord(1000 + i, { class: 'Dominant' })),
+    errorRecord(3000, { class: 'OneOff0' }),
+  ];
+  async function* events() {
+    for (const value of values) {
+      const record = parseRecord(value);
+      assert(record, 'expected a valid error record');
+      yield record;
+    }
+  }
+  const summary = await summarizeEvents(events(), 'errors', quality());
+  assert.equal(summary.errors.count, 3001);
+  assert.equal(summary.errors.itemized, 3001);
+  assert.equal(summary.errors.classes.length, 20);
+  assert.deepEqual(summary.errors.classes[0], { class: '(other)', count: 2000 });
+  // A class tracked before the cap keeps its own count.
+  assert.deepEqual(summary.errors.classes[1], { class: 'OneOff0', count: 2 });
+});
+
+test('memory maxima come only from windows with samples', async () => {
+  const errorsOnly = {
+    ...window(0),
+    count: 0,
+    eventLoop: { max: 0, p99: 0, mean: 0 },
+    memory: { heapUsedLast: 0, heapUsedMax: 0, rssLast: 0, rssMax: 0 },
+    gc: { count: 0, totalPause: 0, maxPause: 0 },
+    backpressure: { events: 0, totalStall: 0, maxStall: 0 },
+    errors: { count: 1, items: [] },
+  };
+  /** @param {unknown[]} values */
+  async function* events(values) {
+    for (const value of values) {
+      const record = parseRecord(value);
+      assert(record, 'expected a valid window');
+      yield record;
+    }
+  }
+  const alone = await summarizeEvents(events([errorsOnly]), 'windows', quality());
+  assert.equal(alone.metrics.heapUsedMaxBytes, undefined);
+  assert.equal(alone.metrics.rssMaxBytes, undefined);
+  const mixed = await summarizeEvents(events([errorsOnly, window(1000)]), 'windows', quality());
+  assert.equal(mixed.metrics.heapUsedMaxBytes, 2048);
+  assert.equal(mixed.metrics.rssMaxBytes, 16384);
 });

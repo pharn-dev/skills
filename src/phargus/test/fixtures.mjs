@@ -32,8 +32,8 @@ export function window(start, lag = 100_000_000) {
   };
 }
 
-/** @param {number} start @param {number} [durationNs] @returns {import('../runtime/types.js').Span} */
-export function span(start, durationNs = 200_000_000) {
+/** @param {number} start @param {number} [durationNs] @param {Partial<import('../runtime/types.js').Span>} [overrides] @returns {import('../runtime/types.js').Span} */
+export function span(start, durationNs = 200_000_000, overrides = {}) {
   return {
     type: 'span',
     traceId: 'a'.repeat(32),
@@ -44,6 +44,30 @@ export function span(start, durationNs = 200_000_000) {
     statusCode: 200,
     startTimeMs: start,
     durationNs,
+    ...overrides,
+  };
+}
+
+/** @param {Partial<import('../runtime/types.js').HeaderRecord>} [overrides] @returns {import('../runtime/types.js').HeaderRecord} */
+export function header(overrides = {}) {
+  return {
+    type: 'header',
+    pid: 1234,
+    commit: '0123456789abcdef',
+    ...overrides,
+  };
+}
+
+/** @param {number} timestamp @param {Partial<import('../runtime/types.js').ErrorRecord>} [overrides] @returns {import('../runtime/types.js').ErrorRecord} */
+export function errorRecord(timestamp, overrides = {}) {
+  return {
+    type: 'error',
+    pid: 1234,
+    timestamp,
+    origin: 'handled',
+    class: 'TypeError',
+    frames: [{ file: '/app/handler.js', line: 42, column: 7, function: 'handle' }],
+    ...overrides,
   };
 }
 

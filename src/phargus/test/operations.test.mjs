@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, writeFile, rm } from 'node:fs/promises';
+import { mkdtemp, writeFile, appendFile, rename, truncate, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { collect, readWindows, replayRules } from '../runtime/operations.mjs';
-import { quality } from '../runtime/records.mjs';
-import { window, ndjson } from './fixtures.mjs';
+import { collect, readWindows, replayRules, tail } from '../runtime/operations.mjs';
+import { quality, lines } from '../runtime/records.mjs';
+import { window, sample, header, errorRecord, ndjson } from './fixtures.mjs';
 
 test('collect rejects bad --alerts and --sinks before resolving Phargus or arming a timer', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'phargus-ops-'));
@@ -88,6 +88,254 @@ test('rule replay refusal names its cause: invalid lines or the event cap', asyn
       assert.doesNotMatch(error.message, /invalid lines/);
       return true;
     });
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('readWindows aggregates raw headers, samples and errors through createCollector + subscribe', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'phargus-ops-'));
+  try {
+    const file = join(directory, 'raw.ndjson');
+    await writeFile(file, ndjson([header(), sample(1000), errorRecord(1200), sample(2000)]));
+    /** @type {unknown[]} */ const consumed = [];
+    let closed = false;
+    let unsubscribed = false;
+    const stubCollector = /** @type {import('../runtime/types.js').CollectorModule} */ (
+      /** @type {unknown} */ ({
+        createCollector() {
+          /** @type {((w: import('../runtime/types.js').Window) => void) | undefined} */
+          let onWindow;
+          return {
+            /** @param {import('../runtime/types.js').CollectorListener} listener */
+            subscribe(listener) {
+              onWindow = listener.window;
+              return () => {
+                unsubscribed = true;
+              };
+            },
+            /** @param {AsyncIterable<unknown>} source */
+            async consume(source) {
+              for await (const item of source) consumed.push(item);
+              onWindow?.(window(1000));
+              onWindow?.(window(2000));
+            },
+            async close() {
+              closed = true;
+            },
+          };
+        },
+      })
+    );
+    const status = quality();
+    const windows = await readWindows(file, stubCollector, 1000, 10_000, 1000, status);
+    assert.equal(windows.length, 2);
+    assert.equal(consumed.length, 4);
+    assert.equal(unsubscribed, true);
+    assert.equal(closed, true);
+    assert.equal(status.invalidRecords, 0);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('readWindows refuses a replay when the collector skipped records', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'phargus-ops-'));
+  try {
+    const file = join(directory, 'two-processes.ndjson');
+    await writeFile(
+      file,
+      ndjson([
+        header(),
+        sample(1000, { pid: 1234 }),
+        header({ pid: 99 }),
+        sample(2000, { pid: 99 }),
+      ]),
+    );
+    let closed = false;
+    const skipping = /** @type {import('../runtime/types.js').CollectorModule} */ (
+      /** @type {unknown} */ ({
+        /** @param {{onIgnored?: (record: unknown, reason: import('../runtime/types.js').IgnoredReason) => void}} options */
+        createCollector(options) {
+          /** @type {((w: import('../runtime/types.js').Window) => void) | undefined} */
+          let onWindow;
+          return {
+            /** @param {import('../runtime/types.js').CollectorListener} listener */
+            subscribe(listener) {
+              onWindow = listener.window;
+              return () => {};
+            },
+            /** @param {AsyncIterable<{pid?: number}>} source */
+            async consume(source) {
+              // Like Phargus 0.3: follow the first pid and skip the other process's records.
+              for await (const item of source)
+                if (item.pid === 99) options.onIgnored?.(item, 'other-process');
+              onWindow?.(window(1000));
+            },
+            async close() {
+              closed = true;
+            },
+          };
+        },
+      })
+    );
+    await assert.rejects(readWindows(file, skipping, 1000), (error) => {
+      assert(error instanceof Error);
+      assert.match(
+        error.message,
+        /^rule replay requires records the collector uses: it skipped 2 other-process /,
+      );
+      assert.match(error.message, /replay one process at a time/);
+      return true;
+    });
+    assert.equal(closed, true);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+/**
+ * Read lines from tail() until `count` arrived, running `step` after each line.
+ * @param {string} file @param {number} count @param {(line: string | null, index: number) => Promise<void>} step
+ */
+async function tailLines(file, count, step) {
+  const controller = new AbortController();
+  /** @type {(string | null)[]} */ const seen = [];
+  try {
+    for await (const line of lines(tail(file, controller.signal))) {
+      seen.push(line);
+      await step(line, seen.length);
+      if (seen.length === count) break;
+    }
+  } finally {
+    controller.abort();
+  }
+  return seen;
+}
+
+test('tail follows the agent rotation: it finishes <file>.1, then reads the new file', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'phargus-ops-'));
+  try {
+    const file = join(directory, 'raw.ndjson');
+    await writeFile(file, 'one\ntwo\n');
+    const seen = await tailLines(file, 4, async (_line, index) => {
+      if (index !== 1) return;
+      // The agent writes the last line, renames the full file, then opens a new one.
+      await appendFile(file, 'three\n');
+      await rename(file, file + '.1');
+      await writeFile(file, 'four\n');
+    });
+    assert.deepEqual(seen, ['one', 'two', 'three', 'four']);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('tail fails on a truncated file and on a rotation it could not read', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'phargus-ops-'));
+  try {
+    const truncated = join(directory, 'truncated.ndjson');
+    await writeFile(truncated, 'one\ntwo\n');
+    await assert.rejects(
+      tailLines(truncated, 3, async (_line, index) => {
+        if (index === 2) await truncate(truncated, 0);
+      }),
+      /NDJSON input was truncated; start a new collection/,
+    );
+    const rotated = join(directory, 'rotated.ndjson');
+    await writeFile(rotated, 'one\n');
+    await assert.rejects(
+      tailLines(rotated, 2, async () => {
+        // Two rotations: the file read so far is no longer <file>.1, so a file was skipped.
+        await rename(rotated, rotated + '.1');
+        await writeFile(rotated, 'two\n');
+        await rename(rotated, rotated + '.1');
+        await writeFile(rotated, 'three\n');
+      }),
+      /NDJSON input rotated again before it was read; start a new collection/,
+    );
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('tail fails on a file truncated and then rotated', { timeout: 10_000 }, async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'phargus-ops-'));
+  try {
+    const file = join(directory, 'raw.ndjson');
+    await writeFile(file, 'one\ntwo\n');
+    await assert.rejects(
+      tailLines(file, 3, async (_line, index) => {
+        if (index !== 2) return;
+        // Records past the read offset are gone before the rename: switching would hide that.
+        await truncate(file, 0);
+        await rename(file, file + '.1');
+        await writeFile(file, 'three\n');
+      }),
+      /NDJSON input was truncated; start a new collection/,
+    );
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test(
+  'tail fails when the file is missing and <file>.1 is another file',
+  { timeout: 10_000 },
+  async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'phargus-ops-'));
+    try {
+      const file = join(directory, 'raw.ndjson');
+      await writeFile(file, 'one\n');
+      await assert.rejects(
+        tailLines(file, 2, async () => {
+          // Two rotations, and the agent could not open a new file after the second.
+          await rename(file, file + '.1');
+          await writeFile(file, 'two\n');
+          await rename(file, file + '.1');
+        }),
+        /NDJSON input rotated again before it was read; start a new collection/,
+      );
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  },
+);
+
+test('readWindows replays raw errors without samples; headers alone open no window', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'phargus-ops-'));
+  try {
+    /** @type {unknown[]} */ const consumed = [];
+    const collector = /** @type {import('../runtime/types.js').CollectorModule} */ (
+      /** @type {unknown} */ ({
+        createCollector() {
+          /** @type {((w: import('../runtime/types.js').Window) => void) | undefined} */
+          let onWindow;
+          return {
+            /** @param {import('../runtime/types.js').CollectorListener} listener */
+            subscribe(listener) {
+              onWindow = listener.window;
+              return () => {};
+            },
+            /** @param {AsyncIterable<unknown>} source */
+            async consume(source) {
+              for await (const item of source) consumed.push(item);
+              // As Phargus 0.3.1 does: an error alone opens a window holding no samples.
+              if (consumed.length) onWindow?.({ ...window(1000), count: 0 });
+            },
+            async close() {},
+          };
+        },
+      })
+    );
+    const errors = join(directory, 'errors.ndjson');
+    await writeFile(errors, ndjson([header(), errorRecord(1200)]));
+    assert.equal((await readWindows(errors, collector, 1000)).length, 1);
+    assert.equal(consumed.length, 2);
+    const headers = join(directory, 'headers.ndjson');
+    await writeFile(headers, ndjson([header()]));
+    await assert.rejects(readWindows(headers, collector, 1000), /no windows available/);
+    assert.equal(consumed.length, 2);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

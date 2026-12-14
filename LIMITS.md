@@ -8,7 +8,7 @@
 | `phargus` | Targets Codex and Claude Code. No reviewed eval run is recorded for the current content. See the [verification record](src/phargus/VERIFICATION.md). | The tested runtime release (tag and commit), the accepted package versions, and the minimum Node version are in [compatibility.json](src/phargus/compatibility.json). CI targets Node 22.18.0 and 24. |
 
 The runtime is `@pharn-dev/phargus`, published on npm. The skills are tested against
-0.1.0 (tag v0.1.0); the helpers accept `>=0.1.0 <0.2.0`, so a later 0.1.x patch is
+0.3.1 (tag v0.3.1); the helpers accept `>=0.3.1 <0.4.0`, so a later 0.3.x patch is
 accepted without having been tested here. Follow the
 [tested installation contract](src/phargus/knowledge/compatibility.md). Runtime checks establish exports
 and package version, but do not authenticate the source commit of an
@@ -24,7 +24,7 @@ files, metadata, formatting, types, unit tests, and pinned-source integration
 tests. Behavioral evals are separate and require model credentials. For `phargus`,
 a person who reviews an eval run adds one dated row (commit, clients, cases passed,
 reviewer) to the [verification record](src/phargus/VERIFICATION.md); the run's report
-and transcripts stay local. For `phargus` 0.1.1 no row is recorded yet. A row records
+and transcripts stay local. For `phargus` 0.2.0 no row is recorded yet. A row records
 one person's judgment of one run; nothing checks it automatically.
 
 Evals cover named scenarios with bounded workloads and time limits. They do not
