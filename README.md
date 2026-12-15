@@ -36,9 +36,9 @@ npx skills add pharn-dev/skills
 > `pharn-gate-fix` told a PR author to apply the accept label, which the check
 > ignores from the author; the plugin's 0.4.2 fixed the skill, and no eval run
 > since then covers that case. See
-> [LIMITS](LIMITS.md#tested-combinations). `phargus` 0.2.0 targets the
+> [LIMITS](LIMITS.md#tested-combinations). `phargus` 0.2.1 targets the
 > `@pharn-dev/phargus` 0.4.x runtime published on npm (tested: 0.4.0); no
-> reviewed eval run is recorded for it. See
+> reviewed eval run is recorded for 0.2.0 or 0.2.1. See
 > [Compatibility](#compatibility).
 
 ---
@@ -253,7 +253,7 @@ reviewed eval run is recorded yet for the current `phargus` content; see its
 | Plugin | Agents | Operates |
 | ------ | ------ | -------- |
 | `pharn-gate` | Claude Code. Codex CLI 0.170.0: explain, cover and policy verified, install and fix not; see the [verification record](plugins/pharn-gate/VERIFICATION.md). | pharn-gate 0.14.x and pharn-ci 0.1.x (Report v1) to 0.13.x (Report v2: test integrity, org policy, agent-config secrets, prompt-injection and dependency checks, fix hints, a private registry allow-list): the Action `pharn-dev/pharn-gate` (`pharn-dev/pharn-ci` before 0.14.0) and the `pharn-gate check` CLI (`pharn-ci check` before). The `pharn-gate-install`, `pharn-gate-cover`, `pharn-gate-policy` and `pharn-gate-fix` helpers need Node 22 or later; `pharn-gate-install` writes workflows for pharn-gate 0.14.0 (`node24` Actions runners), pinned to the commit of tag v0.14.0. |
-| `phargus` | Codex and Claude Code. No reviewed eval run recorded for 0.2.0; see the [verification record](src/phargus/VERIFICATION.md). | `@pharn-dev/phargus` 0.4.x from npm (tested: 0.4.0, tag v0.4.0), pinned in [compatibility.json](src/phargus/compatibility.json). Node 22.18.0 or later. |
+| `phargus` | Codex and Claude Code. No reviewed eval run recorded for 0.2.0 or 0.2.1; see the [verification record](src/phargus/VERIFICATION.md). | `@pharn-dev/phargus` 0.4.x from npm (tested: 0.4.0, tag v0.4.0), pinned in [compatibility.json](src/phargus/compatibility.json). Node 22.18.0 or later. |
 
 **Plugin versions and tool versions move separately.** The badges above show
 each plugin's own version. The tool version a plugin was written for is stated

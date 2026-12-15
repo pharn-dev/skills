@@ -35,7 +35,7 @@ files, metadata, formatting, types, unit tests, and pinned-source integration
 tests. Behavioral evals are separate and require model credentials. For `phargus`,
 a person who reviews an eval run adds one dated row (commit, clients, cases passed,
 reviewer) to the [verification record](src/phargus/VERIFICATION.md); the run's report
-and transcripts stay local. For `phargus` 0.2.0 no row is recorded yet. A row records
+and transcripts stay local. For `phargus` 0.2.0 and 0.2.1 no row is recorded yet. A row records
 one person's judgment of one run; nothing checks it automatically.
 
 Evals cover named scenarios with bounded workloads and time limits. They do not
