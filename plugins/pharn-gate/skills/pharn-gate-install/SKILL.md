@@ -81,8 +81,9 @@ something, and point it out to the person.
       `pharn-dev/pharn-ci`): say the release is current but the name is an
       old one. The old paths still resolved in run 49548574949, but GitHub
       documents no guarantee. The update changes only the name to
-      `pharn-guard` in that line, SHA and comment kept. Offer it or make it as
-      for an older pin.
+      `pharn-guard` in that line, SHA and comment kept; a tag ref (`@v0.15.0`)
+      becomes this skill's full SHA and `# v0.15.0` comment. Offer it or make
+      it as for an older pin.
     - Newer: say the setup is ahead of what this version of the skill
       describes, change nothing, offer no older pin, and name the pharn-gate
       plugin update as the way to get a skill that knows that release.

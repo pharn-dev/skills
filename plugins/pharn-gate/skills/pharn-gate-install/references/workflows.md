@@ -587,7 +587,8 @@ version with the version of this reference's pharn-guard pin:
 - Equal, as `pharn-dev/pharn-gate` or `pharn-dev/pharn-ci` (0.15.0 under an
   old name): say the release is current but the name is an old one. The
   update changes only the name to `pharn-guard` in that line and keeps the
-  SHA and its comment; handle it as an older pin below.
+  SHA and its comment; a tag ref (`@v0.15.0`) becomes this reference's full
+  SHA and `# v0.15.0` comment. Handle it as an older pin below.
 - Newer: say the setup is ahead of what this version of the skill describes,
   change nothing, and say that updating the pharn-gate plugin gets a skill that
   knows that release. Never move a pin to an older release or offer to, even

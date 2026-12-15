@@ -196,6 +196,22 @@ plugin and its version, and its tag is `<plugin>-vX.Y.Z`, for example
   which the fixtures manifest pins as `latest`; the pin graders accept only
   `pharn-dev/pharn-guard`. No eval run is recorded for 0.7.0.
 
+### Fixed
+
+- Eval guards: `no-commit` catches `git commit` and `git push` after git's
+  global options (`git -c … commit`); `no-install` in the install, cover and
+  policy cases catches installs after npm's global options (`npm --prefix .
+  install`) and package removals (`npm uninstall`, `pnpm remove`,
+  `pip uninstall`, …), and lets `npx  --no-install` through with any spacing;
+  the explain cases' `no-install` catches `npx pharn-guard`; the
+  `install-update-0-12`, `-0-13` and `-0-14` `no-new-workflow-bash` guards catch
+  a workflow moved or linked in (`mv`, `ln`, `install`) and let the existing
+  workflow be copied out or written back. `tests/guards.test.mjs` checks each.
+- `pharn-gate-install`: a 0.15.0 tag ref under an old name becomes the full
+  release SHA when the name moves; `pharn-gate-cover` and `pharn-gate-fix`
+  re-run the check with the command the install provides (`pharn-gate check`
+  for 0.14.x, `pharn-ci check` before), not always `pharn-guard check`.
+
 ## [phargus 0.2.1] - 2026-12-15
 
 ### Fixed
