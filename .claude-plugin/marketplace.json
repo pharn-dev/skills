@@ -14,6 +14,17 @@
       "description": "Skills for Pharn Guard (pharn-guard; named pharn-gate in 0.14.x and pharn-ci before 0.14.0), the pull request check for diff coverage, test integrity and agent setup files: add it to a repository, explain a verdict, cover the added lines it reports as untested, draft an org policy and act on its fix hints."
     },
     {
+      "name": "pharn-gate",
+      "source": {
+        "source": "git-subdir",
+        "url": "https://github.com/pharn-dev/skills.git",
+        "path": "plugins/pharn-gate",
+        "ref": "pharn-gate-v0.7.0",
+        "sha": "9559316493076f8610766f57c0751e4d2f138f82"
+      },
+      "description": "Deprecated: renamed pharn-guard in 0.8.0. Kept frozen at 0.7.0 (tag pharn-gate-v0.7.0) so an installed copy keeps loading; it gets no more updates. Uninstall it and install pharn-guard@pharn-dev."
+    },
+    {
       "name": "phargus",
       "source": "./plugins/phargus",
       "description": "Skills for setting up Phargus and diagnosing Node.js applications with it: runtime incidents, fix verification, memory growth and alert rules."

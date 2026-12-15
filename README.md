@@ -88,8 +88,11 @@ npx skills add pharn-dev/skills
 ```
 
 The plugin was named `pharn-ci` up to 0.5.2 and `pharn-gate` from 0.6.0 to
-0.7.0. If you installed it under an old name, remove it and install the new
-one; the old names get no updates:
+0.7.0. The marketplace keeps `pharn-gate` frozen at 0.7.0 (tag
+`pharn-gate-v0.7.0`): an installed copy keeps loading but gets no updates.
+`pharn-ci` left the marketplace in 0.6.0, so an installed copy stops loading
+after a marketplace update. If you installed the plugin under an old name,
+remove it and install the new one:
 
 ```text
 /plugin marketplace update pharn-dev

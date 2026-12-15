@@ -166,7 +166,11 @@ plugin and its version, and its tag is `<plugin>-vX.Y.Z`, for example
   plugin is `pharn-guard` and its skills are `pharn-guard-install`,
   `pharn-guard-explain`, `pharn-guard-cover`, `pharn-guard-fix` and
   `pharn-guard-policy`; the `pharn-gate` plugin and the `pharn-gate-*` skills
-  get no more updates. To move, in Claude Code run
+  get no more updates. The marketplace keeps a `pharn-gate` entry, marked
+  deprecated, that installs 0.7.0 from the tag `pharn-gate-v0.7.0` (a
+  `git-subdir` source pinned to its commit), so an installed `pharn-gate`
+  keeps loading after a marketplace update instead of failing with "not found
+  in marketplace". To move, in Claude Code run
   `/plugin marketplace update pharn-dev`,
   `/plugin uninstall pharn-gate@pharn-dev` and
   `/plugin install pharn-guard@pharn-dev`; with the Skills CLI, remove the
