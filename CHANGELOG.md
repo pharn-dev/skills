@@ -47,6 +47,10 @@ plugin and its version, and its tag is `<plugin>-vX.Y.Z`, for example
 
 ### Fixed
 
+- Repository (no plugin version change): the README status line no longer
+  says that `pharn-gate-fix` can tell a PR author to apply the accept label:
+  `pharn-ci` 0.4.2 fixed that (CORE-373), and the line says that no eval run
+  since then covers the case (CORE-1195).
 - Repository (no plugin version change): the docs say what main does. README's
   Development section runs `npm run check`, the root gates CI requires, and
   says `pharn-ci` is not verified with Codex either; SECURITY routes a pharn-ci
@@ -162,11 +166,8 @@ plugin and its version, and its tag is `<plugin>-vX.Y.Z`, for example
 
 - Repository (no plugin version change): the README status line names the
   released `phargus` 0.2.0 and the `@pharn-dev/phargus` 0.4.x runtime it
-  targets, where it said a 0.2.0 development draft for 0.3.x. It no longer
-  says that `pharn-gate-fix` can tell a PR author to apply the accept label:
-  `pharn-ci` 0.4.2 fixed that (CORE-373), and the line says that no eval run
-  since then covers the case. `src/phargus/README.md` drops "development
-  draft" too (CORE-1195).
+  targets, where it said a 0.2.0 development draft for 0.3.x.
+  `src/phargus/README.md` drops "development draft" too (CORE-1195).
 
 ## [pharn-gate 0.6.0] - 2026-12-14
 
