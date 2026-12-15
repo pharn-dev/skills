@@ -36,8 +36,9 @@ npx skills add pharn-dev/skills
 > `pharn-gate-fix` told a PR author to apply the accept label, which the check
 > ignores from the author; the plugin's 0.4.2 fixed the skill, and no eval run
 > since then covers that case. See
-> [LIMITS](LIMITS.md#tested-combinations). `phargus` 0.2.0 is released for the
-> `@pharn-dev/phargus` 0.4.x runtime published on npm (tested: 0.4.0); see
+> [LIMITS](LIMITS.md#tested-combinations). `phargus` 0.2.0 targets the
+> `@pharn-dev/phargus` 0.4.x runtime published on npm (tested: 0.4.0); no
+> reviewed eval run is recorded for it. See
 > [Compatibility](#compatibility).
 
 ---

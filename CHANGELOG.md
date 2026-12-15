@@ -164,9 +164,10 @@ plugin and its version, and its tag is `<plugin>-vX.Y.Z`, for example
 
 ### Fixed
 
-- Repository (no plugin version change): the README status line names the
-  released `phargus` 0.2.0 and the `@pharn-dev/phargus` 0.4.x runtime it
-  targets, where it said a 0.2.0 development draft for 0.3.x.
+- Repository (no plugin version change): the README status line names
+  `phargus` 0.2.0 and the `@pharn-dev/phargus` 0.4.x runtime it targets, and
+  says no reviewed eval run is recorded for it, where it said a 0.2.0
+  development draft for 0.3.x.
   `src/phargus/README.md` drops "development draft" too (CORE-1195).
 
 ## [pharn-gate 0.6.0] - 2026-12-14
