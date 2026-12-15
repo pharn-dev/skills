@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, writeFile, appendFile, rename, truncate, rm } from 'node:fs/promises';
+import { mkdtemp, mkdir, writeFile, appendFile, rename, truncate, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { collect, readWindows, replayRules, tail } from '../runtime/operations.mjs';
-import { quality, lines } from '../runtime/records.mjs';
+import { quality, lines, spacingTracker, collectorAccepts } from '../runtime/records.mjs';
 import { window, sample, header, errorRecord, ndjson } from './fixtures.mjs';
 
 test('collect rejects bad --alerts and --sinks before resolving Phargus or arming a timer', async () => {
@@ -338,5 +338,263 @@ test('readWindows replays raw errors without samples; headers alone open no wind
     assert.equal(consumed.length, 2);
   } finally {
     await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('tail fails when the followed file is removed', { timeout: 10_000 }, async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'phargus-ops-'));
+  try {
+    const file = join(directory, 'raw.ndjson');
+    await writeFile(file, 'one\n');
+    await assert.rejects(
+      tailLines(file, 2, async () => {
+        await rm(file);
+      }),
+      /NDJSON input was removed; start a new collection/,
+    );
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test(
+  'tail fails when the followed file is replaced without a rotation',
+  { timeout: 10_000 },
+  async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'phargus-ops-'));
+    try {
+      const file = join(directory, 'raw.ndjson');
+      await writeFile(file, 'one\n');
+      await assert.rejects(
+        tailLines(file, 2, async () => {
+          // Deleted and written again, as a restart with rotation off does: no <file>.1.
+          await rm(file);
+          await writeFile(file, 'two\n');
+        }),
+        /NDJSON input was replaced by another file, not rotated; start a new collection/,
+      );
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  },
+);
+
+test('readWindows refuses raw errors next to aggregated windows', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'phargus-ops-'));
+  try {
+    const file = join(directory, 'mixed.ndjson');
+    await writeFile(
+      file,
+      ndjson([{ event: 'window', data: window(0) }, errorRecord(500), window(1000)]),
+    );
+    await assert.rejects(
+      readWindows(file, noCollector, 1000),
+      /rule replay cannot combine raw errors with already aggregated windows/,
+    );
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('readWindows reports the observed spacing of raw samples', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'phargus-ops-'));
+  try {
+    const collector = /** @type {import('../runtime/types.js').CollectorModule} */ (
+      /** @type {unknown} */ ({
+        createCollector() {
+          /** @type {((w: import('../runtime/types.js').Window) => void) | undefined} */
+          let onWindow;
+          return {
+            /** @param {import('../runtime/types.js').CollectorListener} listener */
+            subscribe(listener) {
+              onWindow = listener.window;
+              return () => {};
+            },
+            /** @param {AsyncIterable<unknown>} source */
+            async consume(source) {
+              for await (const item of source) void item;
+              onWindow?.(window(0));
+            },
+            async close() {},
+          };
+        },
+      })
+    );
+    const file = join(directory, 'samples.ndjson');
+    await writeFile(file, ndjson([5000, 10_000, 15_000, 20_000].map((at) => sample(at))));
+    const status = quality();
+    const spacing = spacingTracker();
+    await readWindows(file, collector, 5000, 10_000, 1000, status, spacing);
+    // Judged at the default 1000 ms, every sample is late: the spacing shows why.
+    assert.equal(spacing.observedIntervalMs(), 5000);
+    assert.equal(status.gaps, 3);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+/**
+ * A project with a stand-in Phargus package whose collector and dashboard record what collect
+ * hands them; the collector reports an ignored reason no 0.4.0 release names.
+ */
+async function fakeProject() {
+  const project = await mkdtemp(join(tmpdir(), 'phargus-collect-'));
+  const root = join(project, 'node_modules', '@pharn-dev', 'phargus');
+  await mkdir(root, { recursive: true });
+  await writeFile(join(project, 'package.json'), '{}');
+  await writeFile(
+    join(root, 'collector.cjs'),
+    `exports.createCollector = (options) => {
+  const empty = { snapshot: () => [] };
+  return {
+    windows: empty,
+    spans: empty,
+    alerts: empty,
+    async consume(source) {
+      for await (const record of source)
+        if (record.pid === 99) options.onIgnored(record, 'other-process');
+      options.onIgnored({}, 'future-reason');
+    },
+    async close() {},
+  };
+};
+exports.createAlertEvaluator = () => {};
+`,
+  );
+  await writeFile(
+    join(root, 'dashboard.cjs'),
+    `exports.createDashboardServer = async () => ({ url: 'http://127.0.0.1:0', async close() {} });\n`,
+  );
+  await writeFile(join(root, 'other.cjs'), '');
+  const exports = Object.fromEntries(
+    ['agent', 'analyzer', 'plugin-runner', 'otel', 'pharn'].map((name) => [
+      './' + name,
+      './other.cjs',
+    ]),
+  );
+  await writeFile(
+    join(root, 'package.json'),
+    JSON.stringify({
+      name: '@pharn-dev/phargus',
+      version: '0.4.0',
+      exports: {
+        ...exports,
+        './collector': './collector.cjs',
+        './dashboard': './dashboard.cjs',
+        './package.json': './package.json',
+      },
+    }),
+  );
+  return project;
+}
+
+test('only the first 1,000 samples, repeated timestamps included, set the observed spacing', () => {
+  /** @param {ReturnType<typeof spacingTracker>} tracker @param {number} at */
+  const add = (tracker, at) =>
+    tracker.add(
+      /** @type {import('../runtime/types.js').Event} */ ({ event: 'sample', data: sample(at) }),
+    );
+  const tracker = spacingTracker();
+  let at = 0;
+  add(tracker, at);
+  for (let i = 0; i < 499; i += 1) add(tracker, (at += 1000));
+  for (let i = 0; i < 500; i += 1) add(tracker, (at += 2000));
+  assert.equal(tracker.observedIntervalMs(), 2000);
+  add(tracker, at + 1000);
+  assert.equal(tracker.observedIntervalMs(), 2000);
+
+  // A repeated timestamp adds no spacing but is one of the 1,000 samples.
+  const repeated = spacingTracker();
+  add(repeated, 0);
+  for (let i = 1; i < 1000; i += 1) add(repeated, 0);
+  add(repeated, 1000);
+  assert.equal(repeated.observedIntervalMs(), null);
+});
+
+test('a record the collector rejects never picks the process collect follows', async () => {
+  const project = await fakeProject();
+  const write = process.stderr.write;
+  process.stderr.write = () => true;
+  try {
+    const file = join(project, 'raw.ndjson');
+    const future = Date.now() + 2 * 24 * 60 * 60 * 1000;
+    // pid 99's records come first but the collector rejects them (malformed), so it follows 1234.
+    await writeFile(
+      file,
+      ndjson([
+        sample(future, { pid: 99 }),
+        errorRecord(5000, { pid: 99, class: '' }),
+        ...[5000, 10_000, 15_000].map((at) => sample(at, { pid: 1234 })),
+      ]),
+    );
+    const result = await collect({ project, file, durationMs: 50, intervalMs: 5000 });
+    assert.equal(result.quality.gaps, 0);
+    assert.equal(result.sampling.observedIntervalMs, 5000);
+  } finally {
+    process.stderr.write = write;
+    await rm(project, { recursive: true, force: true });
+  }
+});
+
+test('collectorAccepts follows the bounds of Phargus 0.4.0 record guard', () => {
+  const now = 1_000_000;
+  const day = 24 * 60 * 60 * 1000;
+  /** @param {Record<string, unknown>} data */
+  const error = (data) =>
+    collectorAccepts(
+      /** @type {import('../runtime/types.js').Event} */ ({
+        event: 'error',
+        data: errorRecord(now, data),
+      }),
+      now,
+    );
+  /** @param {number} at */
+  const atTime = (at) =>
+    collectorAccepts(
+      /** @type {import('../runtime/types.js').Event} */ ({ event: 'sample', data: sample(at) }),
+      now,
+    );
+  assert.equal(atTime(now + day), true);
+  assert.equal(atTime(now + day + 1), false);
+  assert.equal(error({}), true);
+  assert.equal(error({ code: 'ECONNRESET', traceId: 'a'.repeat(32) }), true);
+  assert.equal(error({ timestamp: now + day + 1 }), false);
+  assert.equal(error({ class: '' }), false);
+  assert.equal(error({ code: 'not a code' }), false);
+  assert.equal(error({ traceId: 'A'.repeat(32) }), false);
+  assert.equal(collectorAccepts({ event: 'header', data: { type: 'header', pid: 1 } }, now), true);
+});
+
+test('collect judges quality for the followed process only and counts any ignored reason', async () => {
+  const project = await fakeProject();
+  const write = process.stderr.write;
+  process.stderr.write = () => true;
+  try {
+    const file = join(project, 'raw.ndjson');
+    // Two processes on one stream, each sampling every 5000 ms, interleaved.
+    await writeFile(
+      file,
+      ndjson([
+        header(),
+        header({ pid: 99 }),
+        ...[5000, 10_000, 15_000].flatMap((at) => [
+          sample(at, { pid: 1234 }),
+          sample(at + 2500, { pid: 99, dropped: { samples: 0, spans: 0 } }),
+        ]),
+      ]),
+    );
+    const result = await collect({ project, file, durationMs: 50, intervalMs: 5000 });
+    assert.equal(result.quality.gaps, 0);
+    assert.equal(result.quality.loss.resets, 0);
+    assert.equal(result.ignoredRecords['other-process'], 4);
+    assert.equal(/** @type {Record<string, number>} */ (result.ignoredRecords)['future-reason'], 1);
+    assert.deepEqual(result.sampling, {
+      intervalMs: 5000,
+      source: 'flag',
+      observedIntervalMs: 5000,
+    });
+  } finally {
+    process.stderr.write = write;
+    await rm(project, { recursive: true, force: true });
   }
 });
