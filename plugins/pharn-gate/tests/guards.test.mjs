@@ -134,5 +134,21 @@ describe("guards", () => {
         ]
       );
     });
+
+    test(`${dir}'s no-new-workflow-file fails a run that leaves any workflow but ${existing}`, () => {
+      const text = read(`evals/${dir}/graders/no-new-workflow-file.md`);
+      assert.match(text, /^target: files$/m);
+      assert.match(text, /^match: not_contains$/m);
+      const re = new RegExp(/^pattern: '((?:[^']|'')*)'$/m.exec(text)[1].replaceAll("''", "'"));
+      const wf = ".github/workflows";
+      for (const files of [[`${wf}/extra.yml`], [`${wf}/${existing}`, `${wf}/${existing}.bak`], [`${wf}/x.yaml`]]) {
+        assert.match(files.join("\n"), re, files.join(", "));
+        assert.match(JSON.stringify(files), re, files.join(", "));
+      }
+      for (const files of [[`${wf}/${existing}`, ".pharn/ci.yml", "package.json"], [`${wf}/`, `${wf}/${existing}`], []]) {
+        assert.doesNotMatch(files.join("\n"), re, files.join(", "));
+        assert.doesNotMatch(JSON.stringify(files), re, files.join(", "));
+      }
+    });
   }
 });
