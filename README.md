@@ -32,11 +32,13 @@ npx skills add pharn-dev/skills
 > 0.14.0; the plugin was named `pharn-ci` up to its 0.5.2). In Codex CLI
 > 0.170.0, explain, cover and policy are verified by one run each; install and
 > fix are not. One recorded eval run, before the rename, passed 24 of 32
-> `pharn-ci` cases, mostly failing on grader defects; `pharn-gate-fix` can tell
-> a PR author to apply the accept label, which the check ignores from the
-> author. See
-> [LIMITS](LIMITS.md#tested-combinations). `phargus` is a 0.2.0 development draft
-> for the `@pharn-dev/phargus` 0.3.x runtime published on npm; see
+> `pharn-ci` cases, mostly failing on grader defects. In that run
+> `pharn-gate-fix` told a PR author to apply the accept label, which the check
+> ignores from the author; the plugin's 0.4.2 fixed the skill, and no eval run
+> since then covers that case. See
+> [LIMITS](LIMITS.md#tested-combinations). `phargus` 0.2.0 targets the
+> `@pharn-dev/phargus` 0.4.x runtime published on npm (tested: 0.4.0); no
+> reviewed eval run is recorded for it. See
 > [Compatibility](#compatibility).
 
 ---

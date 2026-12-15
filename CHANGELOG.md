@@ -42,25 +42,15 @@ plugin and its version, and its tag is `<plugin>-vX.Y.Z`, for example
   keeps its name: the comment workflow runs from the default branch and
   downloads it by that name. `.pharn/ci.yml` keeps its path (pharn-gate reads
   the same file).
-- `phargus` plugin (`0.2.0`): updated the pinned runtime contract from `@pharn-dev/phargus` `0.1.0` (`>=0.1.0 <0.2.0`) to `0.4.0` (`v0.4.0`, commit `ad343bc810e775da782c5893c08da42e9bd4afb4`, accepted range `>=0.4.0 <0.5.0`, CORE-612, CORE-850):
-  - Runtime helpers (`src/phargus/runtime/`): validated all seven subpath exports (adding `./pharn`), reported new `phargus.config.json` keys (`outputMaxBytes`, `spanBuffer`, `errorMessages`) in `doctor`, replaced removed `createWindowAggregator` with `createCollector` + `subscribe` in `rules`, instantiated `createFileSink` and `createWebhookSink` in `collect --sinks`, parsed and summarized `header`, `error` (`uncaught`/`rejection`/`handled`), `suspendedMs`, `dropped.errors`, `aborted`/`parentSpanId` spans, and window `backpressure.hotspots` / `errors` / `commit` / `suspended`. `collect --follow` keeps reading across the agent's file rotation (it reads `<file>.1` to its end, including lines written just before the rotation, then reads the new file, choosing it from the opened handle rather than a separate stat) and still fails on truncation (also of a file then rotated) or a second rotation it could not read (also when the new file is missing); `collect` reports records the collector skipped (`ignoredRecords`: `other-process`, `malformed`, `foreign`) and `rules` refuses a replay when the collector skipped any and replays raw errors without samples over the errors-only window the collector opens; increases in window `dropped` counters add to the loss delta (loss stays unknown for windows); errors-only windows no longer set `memory.first`/`last` or the memory maxima; `errors.itemized` says how many errors `byOrigin`/`classes` cover (windows list only their first 10), and errors of classes past the first 1,000 count as one `(other)` class; a record whose `origin`, `event`, `comparison` or `state` is an object that cannot become a string is an invalid line instead of aborting the read; and a JSON log line whose only Phargus-like field is `type: "error"` or `"header"` counts as a log under `--allow-logs`.
-  - Phargus 0.4.0 records (CORE-850): `capture`, `collect` and `summarize` accept the "new since this commit" alert (`kind: "new-since-commit"`, enveloped or written bare by a file or webhook sink) and the dashboard's SSE `event: regression` (`CommitRegressionReport`) instead of counting them as invalid records. A malformed one is still invalid, never a log. The summary adds `counts.regressions`, `newSinceCommit` (the first 10 alerts: signature, class, both commits, requests, memory) and `regression` (the last report's comparisons, or null). A report has no timestamp, so capture counts it as history. `types.d.ts` adds `ThresholdAlert`, `NewSinceCommitAlert`, `Alert` as their union and `CommitRegressionReport`. The references document `phargus serve --persist` / `PHARGUS_PERSIST`, the new alert (to every sink, no rule, no `ruleId`), the advisory regression report, and OTLP retries by default with `partialSuccess` and the duplicate-delivery caveat; `phargus-diagnose` and `phargus-rules` point to them. An integration test runs the real `phargus serve --persist` across a restart.
-  - Knowledge references and skills: documented `npx phargus serve` CLI, `.json`-only config (`PHARGUS_CONFIG`), file rotation (`PHARGUS_OUTPUT_MAX_BYTES`) and Node `--permission` grants, `PHARGUS_SPAN_BUFFER`, `PHARGUS_ERROR_MESSAGES`, `PHARGUS_COMMIT`, 16-character dashboard auth token on non-loopback `allowedHosts` and `/login#token=`, `captureError()` and opt-in serverless Next.js error reporting (`@pharn-dev/phargus/pharn`), 10 ms subtracted event-loop baseline, `sampleHeapSpaces()` API, bidirectional `diffHeapSnapshots`, adjacent-only `forWindows` gap resets, and sink factory activation.
 - Repository (no plugin version change): the root `npm test` also runs the
   `src/phargus` unit tests (`src/phargus/test/*.test.mjs`).
-- `phargus` tooling (no plugin version change): behavioral verification is one
-  dated row per reviewed eval run in `src/phargus/VERIFICATION.md` (commit,
-  clients, cases passed, reviewer, note), added in a normal pull request.
-  `npm run eval` still runs every case in both clients and writes
-  `evals/results/<run>/report.json`, which stays git-ignored. The gate added in
-  #27 is removed: it was not in CI and had never passed. Gone are
-  `VERIFICATION.json`, the archived `verification/` records (in git history at
-  b859dc2), `npm run check:evals` and `npm run review:evals`, the evidence
-  redaction, and `behavioralGate` in `release.json`; release archives no longer
-  carry `VERIFICATION.json` or `verification/` (CORE-262).
 
 ### Fixed
 
+- Repository (no plugin version change): the README status line no longer
+  says that `pharn-gate-fix` can tell a PR author to apply the accept label:
+  `pharn-ci` 0.4.2 fixed that (CORE-373), and the line says that no eval run
+  since then covers the case (CORE-1195).
 - Repository (no plugin version change): the docs say what main does. README's
   Development section runs `npm run check`, the root gates CI requires, and
   says `pharn-ci` is not verified with Codex either; SECURITY routes a pharn-ci
@@ -152,6 +142,33 @@ plugin and its version, and its tag is `<plugin>-vX.Y.Z`, for example
   `npx skills add pharn-dev/skills --skill '*'`, the 16
   `source-command-pharn-*` skills are installed and the CLI will not remove
   them; delete them by hand (for example with `npx skills remove`).
+
+## [phargus 0.2.0] - 2026-12-15
+
+### Changed
+
+- `phargus` plugin (`0.2.0`): updated the pinned runtime contract from `@pharn-dev/phargus` `0.1.0` (`>=0.1.0 <0.2.0`) to `0.4.0` (`v0.4.0`, commit `ad343bc810e775da782c5893c08da42e9bd4afb4`, accepted range `>=0.4.0 <0.5.0`, CORE-612, CORE-850):
+  - Runtime helpers (`src/phargus/runtime/`): validated all seven subpath exports (adding `./pharn`), reported new `phargus.config.json` keys (`outputMaxBytes`, `spanBuffer`, `errorMessages`) in `doctor`, replaced removed `createWindowAggregator` with `createCollector` + `subscribe` in `rules`, instantiated `createFileSink` and `createWebhookSink` in `collect --sinks`, parsed and summarized `header`, `error` (`uncaught`/`rejection`/`handled`), `suspendedMs`, `dropped.errors`, `aborted`/`parentSpanId` spans, and window `backpressure.hotspots` / `errors` / `commit` / `suspended`. `collect --follow` keeps reading across the agent's file rotation (it reads `<file>.1` to its end, including lines written just before the rotation, then reads the new file, choosing it from the opened handle rather than a separate stat) and still fails on truncation (also of a file then rotated) or a second rotation it could not read (also when the new file is missing); `collect` reports records the collector skipped (`ignoredRecords`: `other-process`, `malformed`, `foreign`) and `rules` refuses a replay when the collector skipped any and replays raw errors without samples over the errors-only window the collector opens; increases in window `dropped` counters add to the loss delta (loss stays unknown for windows); errors-only windows no longer set `memory.first`/`last` or the memory maxima; `errors.itemized` says how many errors `byOrigin`/`classes` cover (windows list only their first 10), and errors of classes past the first 1,000 count as one `(other)` class; a record whose `origin`, `event`, `comparison` or `state` is an object that cannot become a string is an invalid line instead of aborting the read; and a JSON log line whose only Phargus-like field is `type: "error"` or `"header"` counts as a log under `--allow-logs`.
+  - Phargus 0.4.0 records (CORE-850): `capture`, `collect` and `summarize` accept the "new since this commit" alert (`kind: "new-since-commit"`, enveloped or written bare by a file or webhook sink) and the dashboard's SSE `event: regression` (`CommitRegressionReport`) instead of counting them as invalid records. A malformed one is still invalid, never a log. The summary adds `counts.regressions`, `newSinceCommit` (the first 10 alerts: signature, class, both commits, requests, memory) and `regression` (the last report's comparisons, or null). A report has no timestamp, so capture counts it as history. `types.d.ts` adds `ThresholdAlert`, `NewSinceCommitAlert`, `Alert` as their union and `CommitRegressionReport`. The references document `phargus serve --persist` / `PHARGUS_PERSIST`, the new alert (to every sink, no rule, no `ruleId`), the advisory regression report, and OTLP retries by default with `partialSuccess` and the duplicate-delivery caveat; `phargus-diagnose` and `phargus-rules` point to them. An integration test runs the real `phargus serve --persist` across a restart.
+  - Knowledge references and skills: documented `npx phargus serve` CLI, `.json`-only config (`PHARGUS_CONFIG`), file rotation (`PHARGUS_OUTPUT_MAX_BYTES`) and Node `--permission` grants, `PHARGUS_SPAN_BUFFER`, `PHARGUS_ERROR_MESSAGES`, `PHARGUS_COMMIT`, 16-character dashboard auth token on non-loopback `allowedHosts` and `/login#token=`, `captureError()` and opt-in serverless Next.js error reporting (`@pharn-dev/phargus/pharn`), 10 ms subtracted event-loop baseline, `sampleHeapSpaces()` API, bidirectional `diffHeapSnapshots`, adjacent-only `forWindows` gap resets, and sink factory activation.
+- `phargus` tooling (no plugin version change): behavioral verification is one
+  dated row per reviewed eval run in `src/phargus/VERIFICATION.md` (commit,
+  clients, cases passed, reviewer, note), added in a normal pull request.
+  `npm run eval` still runs every case in both clients and writes
+  `evals/results/<run>/report.json`, which stays git-ignored. The gate added in
+  #27 is removed: it was not in CI and had never passed. Gone are
+  `VERIFICATION.json`, the archived `verification/` records (in git history at
+  b859dc2), `npm run check:evals` and `npm run review:evals`, the evidence
+  redaction, and `behavioralGate` in `release.json`; release archives no longer
+  carry `VERIFICATION.json` or `verification/` (CORE-262).
+
+### Fixed
+
+- Repository (no plugin version change): the README status line names
+  `phargus` 0.2.0 and the `@pharn-dev/phargus` 0.4.x runtime it targets, and
+  says no reviewed eval run is recorded for it, where it said a 0.2.0
+  development draft for 0.3.x.
+  `src/phargus/README.md` drops "development draft" too (CORE-1195).
 
 ## [pharn-gate 0.6.0] - 2026-12-14
 
@@ -1111,7 +1128,8 @@ plugin and its version, and its tag is `<plugin>-vX.Y.Z`, for example
 - Evals for `pharn-cli`.
 - CI: `claude plugin validate --strict` and markdownlint.
 
-[Unreleased]: https://github.com/pharn-dev/skills/compare/pharn-gate-v0.6.0...HEAD
+[Unreleased]: https://github.com/pharn-dev/skills/compare/phargus-v0.2.0...HEAD
+[phargus 0.2.0]: https://github.com/pharn-dev/skills/compare/phargus-v0.1.1...phargus-v0.2.0
 [pharn-gate 0.6.0]: https://github.com/pharn-dev/skills/compare/pharn-ci-v0.5.2...pharn-gate-v0.6.0
 [pharn-ci 0.5.2]: https://github.com/pharn-dev/skills/compare/pharn-ci-v0.5.1...pharn-ci-v0.5.2
 [pharn-ci 0.5.1]: https://github.com/pharn-dev/skills/compare/pharn-ci-v0.5.0...pharn-ci-v0.5.1
