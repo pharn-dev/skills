@@ -40,9 +40,11 @@ report malformed Phargus records: a JSON object with a numeric timestamp or star
 eventLoop, type "span", type "header" with a numeric pid or commitIgnored, type "error" with
 an agent origin (uncaught, rejection, handled) or a frames array, a string ruleId, kind "new-since-commit", or a Phargus
 event envelope, and recognizable truncated Phargus JSON. A log line whose only Phargus-like
-field is type "error" or "header" is a log, and so is an "error" or "header" event envelope
-whose data has no agent field (origin or frames for error, a numeric pid or commitIgnored for
-header). A capture manifest whose quality.invalidRecords or
+field is type "error" or "header" is a log. An "error" or "header" event envelope is Phargus
+data only when its data would be on a line of its own: {"event":"error","data":{"msg":"db
+timeout"}} and {"event":"header","data":{"pid":1}} are logs. A line cut mid-write is truncated
+Phargus JSON by its keys; an "event" key counts unless its value is "error" or "header".
+A capture manifest whose quality.invalidRecords or
 quality.ignoredLogs is not a non-negative integer is refused.
 Collection fails on corrupt data in both file and --follow modes.
 Invalid records are not zeros. rules buffers its input, so replay keeps a 10,000-event
@@ -81,9 +83,11 @@ compare derives each side from its own manifest unless --interval-ms is passed.
 That precedence applies to capture, summarize and compare. --interval-ms also applies to
 collect and rules, which read no manifest or conditions and default to 1000. Their results
 carry sampling: intervalMs, source (flag or default) and observedIntervalMs, the median
-spacing of the first 1,000 raw samples. When observedIntervalMs differs from intervalMs, the
-agent samples at another interval and gaps and stalls are miscounted: run again with
---interval-ms set to it.
+spacing of the first 1,000 raw samples. When observedIntervalMs differs from intervalMs by more
+than 5%, check the agent's configured interval (PHARGUS_INTERVAL_MS, default 1000). If it
+differs from intervalMs, gaps and stalls are miscounted: run again with --interval-ms set to
+it. Long stalls also widen the spacing, so never take --interval-ms from observedIntervalMs
+alone. Smaller differences are timer jitter.
 --window-ms selects replay/collector aggregation, default 1000.
 Capture conditions are user-supplied JSON, not an environment dump. Comparison expects
 workload, concurrency, requests, warmupMs, durationMs, nodeVersion, machine, intervalMs

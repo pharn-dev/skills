@@ -586,15 +586,31 @@ test('an "error" or "header" log envelope without agent fields stays a log', () 
     { event: 'error', data: { msg: 'db timeout' } },
     { event: 'error', data: null },
     { event: 'header', data: { msg: 'request headers', host: 'example.test' } },
+    // A pid or an origin is not enough without the type the agent writes beside it.
+    { event: 'header', data: { pid: 4321, name: 'x-request-id' } },
+    { event: 'error', data: { origin: 'uncaught', msg: 'boom' } },
   ])
     assert.equal(classifyLine(JSON.stringify(log)).kind, 'log', JSON.stringify(log));
-  // An agent field in the payload still marks a malformed envelope as corrupt data.
+  // A payload that would be Phargus data on its own line marks a malformed envelope as corrupt.
   for (const broken of [
-    { event: 'error', data: { origin: 'uncaught' } },
-    { event: 'error', data: { frames: [] } },
-    { event: 'header', data: { pid: 1234, commit: 7 } },
+    { event: 'error', data: { type: 'error', origin: 'uncaught' } },
+    { event: 'error', data: { type: 'error', frames: [] } },
+    // Origin and frames lost: the numeric timestamp still marks agent data.
+    { event: 'error', data: { type: 'error', pid: 1, timestamp: 5, class: 'E' } },
+    { event: 'header', data: { type: 'header', pid: 1234, commit: 7 } },
   ])
     assert.equal(classifyLine(JSON.stringify(broken)).kind, 'invalid', JSON.stringify(broken));
+});
+
+test('a cut "error" or "header" log envelope stays a log; other cut envelopes are corrupt', () => {
+  for (const log of ['{"event":"error","data":{"msg":"db', '{"event": "header", "data": {"ho'])
+    assert.equal(classifyLine(log).kind, 'log', log);
+  for (const broken of [
+    '{"event":"sample","data":{"pid":1',
+    '{"event":"errors","data":{',
+    '{"event":"error","data":{"type":"error","pid":1',
+  ])
+    assert.equal(classifyLine(broken).kind, 'invalid', broken);
 });
 
 test('an errors-only window does not widen the runtime period', async () => {

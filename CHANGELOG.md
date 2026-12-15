@@ -57,17 +57,20 @@ plugin and its version, and its tag is `<plugin>-vX.Y.Z`, for example
   refuses raw samples. No window counted them, so a rule on errors was
   replayed without them (CORE-1196).
 - `phargus`: with `--allow-logs`, an `error` or `header` event envelope whose
-  data has no agent field, such as `{"event":"error","data":{"msg":"db timeout"}}`,
-  is a log, not a corrupt Phargus record that fails `collect` (CORE-1196).
+  data would not be Phargus data on its own line, such as
+  `{"event":"error","data":{"msg":"db timeout"}}`, is a log, not a corrupt
+  Phargus record that fails `collect`. A log line cut mid-write with such an
+  envelope stays a log too (CORE-1196).
 - `phargus`: `collect` judges quality over the process the collector follows
-  (the first pid), so a second process on the stream no longer shows as gaps
-  and counter resets. `ignoredRecords` counts an ignored reason that a later
-  Phargus adds instead of reporting it as null (CORE-1196).
+  (the first pid of a record it uses), so a second process on the stream no
+  longer shows as gaps and counter resets, and a record the collector rejects
+  never picks the process. `ignoredRecords` counts an ignored reason that a
+  later Phargus adds instead of reporting it as null (CORE-1196).
 - `phargus`: `collect` and `rules` results carry `sampling`: the interval gaps
   were judged at, whether it came from `--interval-ms` or the 1000 ms default,
-  and the observed spacing of raw samples. An agent sampling at another
-  interval no longer reads as a gap on every sample with no hint why
-  (CORE-1196).
+  and the observed spacing of the first 1,000 raw samples. An agent sampling
+  at another interval no longer reads as a gap on every sample with no hint
+  why (CORE-1196).
 - `phargus`: a summary's `eventLoopMaxNs` and `maxSampleP99Ns` are `null`, not
   missing, when every raw sample was suspended (CORE-1196).
 - Repository (no plugin version change): the README status line no longer

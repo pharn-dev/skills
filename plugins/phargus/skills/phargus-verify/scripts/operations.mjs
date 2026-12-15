@@ -8,6 +8,7 @@ import {
   quality,
   qualityTracker,
   spacingTracker,
+  collectorAccepts,
   object,
 } from './records.mjs';
 import { resolvePhargus } from './upstream.mjs';
@@ -271,9 +272,10 @@ export async function collect(options) {
   const intervalMs = options.intervalMs ?? 1000;
   const tracker = qualityTracker(status, intervalMs);
   const spacing = spacingTracker();
-  // The collector follows the first pid of a sample, error or header and skips the others'
-  // (other-process, in ignoredRecords). Quality judges only that process's records, as the windows
-  // do: two processes interleaved on one stream would otherwise read as gaps and counter resets.
+  // The collector follows the first pid of a sample, error or header it uses and skips the others'
+  // (other-process, in ignoredRecords). Quality judges only the records it uses from that process,
+  // as the windows do: two processes interleaved on one stream would otherwise read as gaps and
+  // counter resets, and a record it rejects (malformed) must not pick the process.
   /** @type {number | undefined} */ let followedPid;
   try {
     dashboard = await dashboardApi.createDashboardServer({
@@ -300,8 +302,9 @@ export async function collect(options) {
           record.event === 'header' || record.event === 'sample' || record.event === 'error'
             ? record.data.pid
             : undefined;
-        followedPid ??= pid;
-        if (pid === undefined || pid === followedPid) {
+        const used = collectorAccepts(record);
+        if (used) followedPid ??= pid;
+        if (used && (pid === undefined || pid === followedPid)) {
           tracker.add(record);
           spacing.add(record);
         }
