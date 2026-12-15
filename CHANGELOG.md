@@ -156,6 +156,62 @@ plugin and its version, and its tag is `<plugin>-vX.Y.Z`, for example
   `source-command-pharn-*` skills are installed and the CLI will not remove
   them; delete them by hand (for example with `npx skills remove`).
 
+## [pharn-guard 0.8.0] - 2026-12-15
+
+### Changed
+
+- `pharn-guard` plugin (`0.8.0`, renamed from `pharn-gate`; CORE-1227): the
+  tool is Pharn Guard since its 0.15.0 (`pharn-dev/pharn-guard`, npm
+  `pharn-guard`), and the plugin and its skills follow. **Breaking:** the
+  plugin is `pharn-guard` and its skills are `pharn-guard-install`,
+  `pharn-guard-explain`, `pharn-guard-cover`, `pharn-guard-fix` and
+  `pharn-guard-policy`; the `pharn-gate` plugin and the `pharn-gate-*` skills
+  get no more updates. The marketplace keeps a `pharn-gate` entry, marked
+  deprecated, that installs 0.7.0 from the tag `pharn-gate-v0.7.0` (a
+  `git-subdir` source pinned to its commit), so an installed `pharn-gate`
+  keeps loading after a marketplace update instead of failing with "not found
+  in marketplace". To move, in Claude Code run
+  `/plugin marketplace update pharn-dev`,
+  `/plugin uninstall pharn-gate@pharn-dev` and
+  `/plugin install pharn-guard@pharn-dev`; with the Skills CLI, remove the
+  `pharn-gate-*` skills (for example with `npx skills remove`) and add the
+  `pharn-guard-*` ones with `npx skills add pharn-dev/skills`. Each skill's
+  description still names pharn-gate and pharn-ci, so a request that says
+  either still loads it. Prose names the tool Pharn Guard; `pharn-guard` names
+  the package, the repository and the workflow step. Earlier entries in this
+  file name the plugin, skills and paths as they were before the rename.
+  - `pharn-guard-install` still writes pharn-guard 0.15.0
+    (`pharn-dev/pharn-guard@8a3b43796c62706f94316c0f0fbb3c28763d2c45 # v0.15.0`).
+    A new setup now uses the new name in its file name, `name:`, job and step
+    ids, concurrency group and artifact names: `.github/workflows/pharn-guard.yml`
+    (and `pharn-guard-comment.yml`, `name: pharn-guard comment`, for fork pull
+    requests), step `pharn-guard`, artifacts `pharn-guard-report` and
+    `pharn-guard-input`. An existing pharn-ci, pharn-gate or pharn-guard setup
+    keeps its names; an update still changes only its `uses:` line, so a
+    required check keeps its name.
+  - `pharn-guard-cover`'s `check-lines.mjs` also accepts a report whose
+    `tool.name` is `"pharn-guard"`, next to `"pharn-gate"` and `"pharn-ci"`.
+    pharn-guard 0.15.0 still writes `"pharn-gate"`; this reads the reports of
+    the release that changes it (CORE-1223) before that release comes out. A
+    test covers it.
+  - Every skill that reads a report or a log still reads the old `tool.name`
+    values, log prefixes, comment markers and headings, until pharn-guard 1.0.
+  - `pharn-guard-policy`'s checker says `valid Pharn Guard policy`; its label
+    (`policy.v1.json, pharn-gate 0.14.0`) still names the schema it copies.
+  - The report reference says a `pharn-guard-install` template names the report
+    artifact `pharn-guard-report`, a `pharn-gate-install` one `pharn-gate-report`
+    and an earlier one `pharn-ci-report`.
+- `pharn-guard` evals (CORE-1227): the eval cases, grader files
+  (`pin-pharn-guard.md`, `loads-skill.md` for the new skill names) and the
+  Codex script follow the rename; the new-install cases expect the new workflow
+  names, and the LLM graders accept pharn-ci, pharn-gate and pharn-guard as the
+  tool's name. No eval run, in Claude Code or Codex, is recorded for 0.7.0 or
+  0.8.0.
+- Repository (CORE-1227): `regen.mjs` takes `--pharn-guard <version>=<checkout>`
+  (`--pharn-gate` still works), the fixture manifest key is `pharnGuard`, and
+  the not-required CI job is `pharn-guard fixtures`. CI's own Pharn Guard step,
+  its artifacts and `.github/workflows/pharn-gate-comment.yml` keep their names.
+
 ## [pharn-gate 0.7.0] - 2026-12-15
 
 ### Changed
@@ -1230,7 +1286,8 @@ plugin and its version, and its tag is `<plugin>-vX.Y.Z`, for example
 - Evals for `pharn-cli`.
 - CI: `claude plugin validate --strict` and markdownlint.
 
-[Unreleased]: https://github.com/pharn-dev/skills/compare/pharn-gate-v0.7.0...HEAD
+[Unreleased]: https://github.com/pharn-dev/skills/compare/pharn-guard-v0.8.0...HEAD
+[pharn-guard 0.8.0]: https://github.com/pharn-dev/skills/compare/pharn-gate-v0.7.0...pharn-guard-v0.8.0
 [pharn-gate 0.7.0]: https://github.com/pharn-dev/skills/compare/pharn-gate-v0.6.0...pharn-gate-v0.7.0
 [phargus 0.2.1]: https://github.com/pharn-dev/skills/compare/phargus-v0.2.0...phargus-v0.2.1
 [phargus 0.2.0]: https://github.com/pharn-dev/skills/compare/phargus-v0.1.1...phargus-v0.2.0

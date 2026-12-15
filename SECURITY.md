@@ -25,7 +25,7 @@ Include:
 
 - The affected skill, helper, reference, dependency, or workflow and its path.
 - The installed revision or plugin version, installation method, agent and
-  version, and relevant pharn-guard (pharn-gate in 0.14.x, pharn-ci before), Phargus,
+  version, and relevant Pharn Guard (pharn-guard; pharn-gate in 0.14.x, pharn-ci before), Phargus,
   Node.js, or operating system version.
 - Reproduction steps and a minimal proof of concept, when available.
 - The permissions and configuration needed, expected and observed behavior,

@@ -40,7 +40,7 @@ const expected = readmeSkills(readFileSync(join(root, "README.md"), "utf8"));
 
 test("README names the 10 product skills", () => {
   assert.equal(expected.length, 10);
-  assert.ok(expected.includes("pharn-gate-install"));
+  assert.ok(expected.includes("pharn-guard-install"));
 });
 
 test("only the README's product skills are tracked, each under plugins/<plugin>/skills/<name>/", () => {
@@ -53,17 +53,17 @@ test("a stray SKILL.md, a missing skill or an unlisted skill fails the check", (
   const git = (...args) => execFileSync("git", args, { cwd, stdio: "ignore" });
   git("init", "--quiet");
   for (const path of [
-    "plugins/pharn-gate/skills/pharn-gate-fix/SKILL.md",
+    "plugins/pharn-guard/skills/pharn-guard-fix/SKILL.md",
     ".agents/skills/x/SKILL.md",
-    "plugins/pharn-gate/skills/extra/SKILL.md",
+    "plugins/pharn-guard/skills/extra/SKILL.md",
   ]) {
     mkdirSync(dirname(join(cwd, path)), { recursive: true });
     writeFileSync(join(cwd, path), "---\nname: test\n---\n");
   }
   git("add", ".");
-  assert.deepEqual(skillProblems(trackedFiles(cwd), ["pharn-gate-fix", "pharn-gate-cover"]), [
+  assert.deepEqual(skillProblems(trackedFiles(cwd), ["pharn-guard-fix", "pharn-guard-cover"]), [
     "SKILL.md outside plugins/<plugin>/skills/<name>/: .agents/skills/x/SKILL.md",
     `skill not in README "What's inside": extra`,
-    "README skill not tracked: pharn-gate-cover",
+    "README skill not tracked: pharn-guard-cover",
   ]);
 });

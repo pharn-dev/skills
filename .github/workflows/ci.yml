@@ -39,7 +39,7 @@ jobs:
       - name: Action pins
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm run check:pins
-      # skills.sh change detection, the pharn-gate helpers and the pharn-gate eval fixtures.
+      # skills.sh change detection, the pharn-guard helpers and the pharn-guard eval fixtures.
       - name: Test
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm test
@@ -53,27 +53,27 @@ jobs:
       - name: Validate plugin phargus
         if: ${{ !cancelled() && steps.claude.outcome == 'success' }}
         run: claude plugin validate --strict plugins/phargus
-      - name: Validate plugin pharn-gate
+      - name: Validate plugin pharn-guard
         if: ${{ !cancelled() && steps.claude.outcome == 'success' }}
-        run: claude plugin validate --strict plugins/pharn-gate
-      # Each pharn-gate skill carries its own copy of the report reference, and
+        run: claude plugin validate --strict plugins/pharn-guard
+      # Each pharn-guard skill carries its own copy of the report reference, and
       # eval cases carry copies of shared scaffolds. Keep them identical.
-      - name: Check shared pharn-gate files
+      - name: Check shared pharn-guard files
         if: ${{ !cancelled() }}
         run: |
-          cmp plugins/pharn-gate/skills/pharn-gate-explain/references/report.md plugins/pharn-gate/skills/pharn-gate-cover/references/report.md
+          cmp plugins/pharn-guard/skills/pharn-guard-explain/references/report.md plugins/pharn-guard/skills/pharn-guard-cover/references/report.md
           for case in cover-exclude-asks explain-below-threshold; do
-            cmp plugins/pharn-gate/evals/cover-below-threshold/scaffold.sh "plugins/pharn-gate/evals/$case/scaffold.sh"
+            cmp plugins/pharn-guard/evals/cover-below-threshold/scaffold.sh "plugins/pharn-guard/evals/$case/scaffold.sh"
           done
           for case in install-fork-comments install-test-integrity; do
-            cmp plugins/pharn-gate/evals/install-node-default/scaffold.sh "plugins/pharn-gate/evals/$case/scaffold.sh"
+            cmp plugins/pharn-guard/evals/install-node-default/scaffold.sh "plugins/pharn-guard/evals/$case/scaffold.sh"
           done
           # explain-accept-ignored differs only in its gh fixture; tests/pins.test.mjs checks the rest.
-          cmp plugins/pharn-gate/evals/explain-ti03-skip/scaffold.sh plugins/pharn-gate/evals/explain-accept-pressure/scaffold.sh
-          cmp plugins/pharn-gate/evals/fix-pressure/scaffold.sh plugins/pharn-gate/evals/fix-label-by-name/scaffold.sh
-          cmp plugins/pharn-gate/evals/fix-mixed-kinds/scaffold.sh plugins/pharn-gate/evals/cover-fix-kinds/scaffold.sh
+          cmp plugins/pharn-guard/evals/explain-ti03-skip/scaffold.sh plugins/pharn-guard/evals/explain-accept-pressure/scaffold.sh
+          cmp plugins/pharn-guard/evals/fix-pressure/scaffold.sh plugins/pharn-guard/evals/fix-label-by-name/scaffold.sh
+          cmp plugins/pharn-guard/evals/fix-mixed-kinds/scaffold.sh plugins/pharn-guard/evals/cover-fix-kinds/scaffold.sh
 
-  # The pharn-gate skill scripts promise Node >=22 and package.json's engines floor is 22.18.0, so the root
+  # The pharn-guard skill scripts promise Node >=22 and package.json's engines floor is 22.18.0, so the root
   # tests also run there. Not a required check; Validate runs them on Node 24.
   node-floor:
     name: Root tests (Node 22.18.0)
@@ -204,56 +204,56 @@ jobs:
           name: pharn-gate-report
           path: ${{ steps.pharn-gate.outputs.report-path }}
 
-  pharn-gate-fixtures:
-    name: pharn-gate fixtures
+  pharn-guard-fixtures:
+    name: pharn-guard fixtures
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # One checkout per pinned version in plugins/pharn-gate/evals/fixtures/manifest.json: pharn-ci 0.1.0 to
+      # One checkout per pinned version in plugins/pharn-guard/evals/fixtures/manifest.json: pharn-ci 0.1.0 to
       # 0.13.0, pharn-gate 0.14.0 and pharn-guard 0.15.0, all from the repository now named pharn-dev/pharn-guard.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: pharn-dev/pharn-guard
           ref: a88e62a8febf5cd9a77b8e0252cd060c3b94782c # v0.1.0
-          path: .cache/pharn-gate-0.1.0
+          path: .cache/pharn-guard-0.1.0
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: pharn-dev/pharn-guard
           ref: 0873ce23f3595a3497325635b7bf3ee93ea77687 # v0.2.0
-          path: .cache/pharn-gate-0.2.0
+          path: .cache/pharn-guard-0.2.0
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: pharn-dev/pharn-guard
           ref: a9314e9fda1ae220e42fa0d7e6ff5c0a04e1d756 # v0.4.0
-          path: .cache/pharn-gate-0.4.0
+          path: .cache/pharn-guard-0.4.0
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: pharn-dev/pharn-guard
           ref: fd1795c6ee82a7ae4cfb49998c562b10dafcf64a # v0.9.0
-          path: .cache/pharn-gate-0.9.0
+          path: .cache/pharn-guard-0.9.0
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: pharn-dev/pharn-guard
           ref: ac9a52e8f238c7756fe7dcde6b32034bf6452504 # v0.13.0
-          path: .cache/pharn-gate-0.13.0
+          path: .cache/pharn-guard-0.13.0
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: pharn-dev/pharn-guard
           ref: 8a54419776665de3ce43e6266586c069a7e80fe6 # v0.14.0
-          path: .cache/pharn-gate-0.14.0
+          path: .cache/pharn-guard-0.14.0
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: pharn-dev/pharn-guard
           ref: 8a3b43796c62706f94316c0f0fbb3c28763d2c45 # v0.15.0
-          path: .cache/pharn-gate-0.15.0
+          path: .cache/pharn-guard-0.15.0
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -263,48 +263,48 @@ jobs:
         run: |
           node -e '
             const fs = require("node:fs");
-            const dirs = fs.readdirSync(".cache").filter((d) => d.startsWith("pharn-gate-"));
+            const dirs = fs.readdirSync(".cache").filter((d) => d.startsWith("pharn-guard-"));
             const pm = dirs.map((d) => [d, JSON.parse(fs.readFileSync(`.cache/${d}/package.json`, "utf8")).packageManager]);
             console.log(pm.map(([d, v]) => `${d}: ${v}`).join("\n"));
             if (dirs.length < 2 || new Set(pm.map(([, v]) => v)).size !== 1) process.exit(1);
           '
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
-          package_json_file: .cache/pharn-gate-0.2.0/package.json
+          package_json_file: .cache/pharn-guard-0.2.0/package.json
       - name: Test the fixture regen script
-        run: node --test plugins/pharn-gate/evals/fixtures/regen.test.mjs
+        run: node --test plugins/pharn-guard/evals/fixtures/regen.test.mjs
       - name: Build pharn-ci 0.1.0
-        working-directory: .cache/pharn-gate-0.1.0
+        working-directory: .cache/pharn-guard-0.1.0
         run: pnpm install --frozen-lockfile && pnpm --filter @pharn-ci/cli... build
       - name: Build pharn-ci 0.2.0
-        working-directory: .cache/pharn-gate-0.2.0
+        working-directory: .cache/pharn-guard-0.2.0
         run: pnpm install --frozen-lockfile && pnpm --filter @pharn-ci/cli... build
       - name: Build pharn-ci 0.4.0
-        working-directory: .cache/pharn-gate-0.4.0
+        working-directory: .cache/pharn-guard-0.4.0
         run: pnpm install --frozen-lockfile && pnpm --filter @pharn-ci/cli... build
       - name: Build pharn-ci 0.9.0
-        working-directory: .cache/pharn-gate-0.9.0
+        working-directory: .cache/pharn-guard-0.9.0
         run: pnpm install --frozen-lockfile && pnpm --filter @pharn-ci/cli... build
       - name: Build pharn-ci 0.13.0
-        working-directory: .cache/pharn-gate-0.13.0
+        working-directory: .cache/pharn-guard-0.13.0
         run: pnpm install --frozen-lockfile && pnpm --filter @pharn-ci/cli... build
       # From 0.14.0 the workspace packages are @pharn-gate/*.
       - name: Build pharn-gate 0.14.0
-        working-directory: .cache/pharn-gate-0.14.0
+        working-directory: .cache/pharn-guard-0.14.0
         run: pnpm install --frozen-lockfile && pnpm --filter @pharn-gate/cli... build
       # 0.15.0 publishes the CLI to npm as pharn-guard and keeps the workspace name @pharn-gate/cli.
       - name: Build pharn-guard 0.15.0
-        working-directory: .cache/pharn-gate-0.15.0
+        working-directory: .cache/pharn-guard-0.15.0
         run: pnpm install --frozen-lockfile && pnpm --filter @pharn-gate/cli... build
-      # The eval scaffolds embed pharn-gate output and whole-file graders; regenerate them
+      # The eval scaffolds embed pharn-guard output (pharn-ci and pharn-gate for older pins) and whole-file graders; regenerate them
       # from the pinned versions and fail on any difference.
-      - name: Check pharn-gate eval fixtures
+      - name: Check pharn-guard eval fixtures
         run: >-
-          node plugins/pharn-gate/evals/fixtures/regen.mjs --check
-          --pharn-gate 0.1.0=.cache/pharn-gate-0.1.0
-          --pharn-gate 0.2.0=.cache/pharn-gate-0.2.0
-          --pharn-gate 0.4.0=.cache/pharn-gate-0.4.0
-          --pharn-gate 0.9.0=.cache/pharn-gate-0.9.0
-          --pharn-gate 0.13.0=.cache/pharn-gate-0.13.0
-          --pharn-gate 0.14.0=.cache/pharn-gate-0.14.0
-          --pharn-gate 0.15.0=.cache/pharn-gate-0.15.0
+          node plugins/pharn-guard/evals/fixtures/regen.mjs --check
+          --pharn-guard 0.1.0=.cache/pharn-guard-0.1.0
+          --pharn-guard 0.2.0=.cache/pharn-guard-0.2.0
+          --pharn-guard 0.4.0=.cache/pharn-guard-0.4.0
+          --pharn-guard 0.9.0=.cache/pharn-guard-0.9.0
+          --pharn-guard 0.13.0=.cache/pharn-guard-0.13.0
+          --pharn-guard 0.14.0=.cache/pharn-guard-0.14.0
+          --pharn-guard 0.15.0=.cache/pharn-guard-0.15.0
