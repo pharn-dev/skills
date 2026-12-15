@@ -212,7 +212,8 @@ jobs:
         with:
           persist-credentials: false
       # One checkout per pinned version in plugins/pharn-gate/evals/fixtures/manifest.json: pharn-ci 0.1.0 to
-      # 0.13.0 and pharn-gate 0.14.0, all from the repository now named pharn-dev/pharn-gate.
+      # 0.13.0 and pharn-gate 0.14.0, all from the repository now named pharn-dev/pharn-guard. These checkouts still
+      # name pharn-dev/pharn-gate, which git reaches through GitHub's repository redirect; they move with CORE-1214.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: pharn-dev/pharn-gate
