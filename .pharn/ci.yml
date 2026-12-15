@@ -1,4 +1,4 @@
-# pharn-gate settings. The pharn-gate Action and `pharn-gate check` both read this file.
+# Pharn Guard settings. The pharn-guard Action and `pharn-guard check` both read this file.
 # Both reports have repository-relative paths, so no coverage.root: the root suites'
 # (`npm run test:coverage`) and phargus's (`npm run test:coverage` in src/phargus).
 coverage:

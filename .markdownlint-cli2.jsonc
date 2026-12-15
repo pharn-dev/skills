@@ -13,7 +13,7 @@
     ".claude/worktrees",
     ".agents/skills",
     // Byte copies of pharn-gate's files, pinned by sha256 in the tests, and reports as the tools wrote them.
-    "plugins/pharn-gate/tests/fixtures/**",
+    "plugins/pharn-guard/tests/fixtures/**",
     "**/node_modules/**",
     "**/.cache/**",
     "**/dist/**",

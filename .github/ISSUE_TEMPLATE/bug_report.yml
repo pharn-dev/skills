@@ -36,7 +36,7 @@ body:
     id: environment
     attributes:
       label: Tool versions and environment
-      description: Include the pharn-gate (or pharn-ci, before 0.14.0) or Phargus version/revision, Node.js, npm, OS, and relevant configuration. Use N/A where unrelated.
+      description: Include the Pharn Guard (pharn-guard; pharn-gate in 0.14.x, pharn-ci before 0.14.0) or Phargus version/revision, Node.js, npm, OS, and relevant configuration. Use N/A where unrelated.
     validations:
       required: true
   - type: textarea

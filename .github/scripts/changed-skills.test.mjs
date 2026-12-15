@@ -33,7 +33,7 @@ function repository(t) {
   };
   skill("phargus-setup");
   skill("phargus-memory");
-  skill("pharn-gate-fix", "pharn-gate");
+  skill("pharn-guard-fix", "pharn-guard");
   const before = commit();
   return { cwd, git, write, skill, commit, before };
 }
@@ -77,7 +77,7 @@ test("a rename selects the surviving new skill name", (t) => {
 
 test("manual runs, first pushes, and unavailable previous tips select all skills", (t) => {
   const repo = repository(t);
-  const expected = ["phargus-memory", "phargus-setup", "pharn-gate-fix"];
+  const expected = ["phargus-memory", "phargus-setup", "pharn-guard-fix"];
   assert.deepEqual(changedSkills({ ...repo, all: true }), expected);
   assert.deepEqual(changedSkills({ ...repo, before: "0".repeat(40) }), expected);
   assert.deepEqual(changedSkills({ ...repo, before: "f".repeat(40) }), expected);
@@ -94,17 +94,17 @@ for (const path of [
     const repo = repository(t);
     repo.write(path);
     repo.commit();
-    assert.deepEqual(changedSkills(repo), ["phargus-memory", "phargus-setup", "pharn-gate-fix"]);
+    assert.deepEqual(changedSkills(repo), ["phargus-memory", "phargus-setup", "pharn-guard-fix"]);
   });
 }
 
 test("uses the event commit even when the checkout tip has advanced", (t) => {
   const repo = repository(t);
-  repo.write("plugins/pharn-gate/skills/pharn-gate-fix/references/commands.md");
+  repo.write("plugins/pharn-guard/skills/pharn-guard-fix/references/commands.md");
   const head = repo.commit();
   repo.skill("phargus-later");
   repo.commit();
-  assert.deepEqual(changedSkills({ ...repo, head }), ["pharn-gate-fix"]);
+  assert.deepEqual(changedSkills({ ...repo, head }), ["pharn-guard-fix"]);
 });
 
 test("rejects ambiguous names across plugins", (t) => {

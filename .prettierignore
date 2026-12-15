@@ -7,9 +7,9 @@ LICENSE
 # Markdown is linted by markdownlint (npm run lint:md), not reformatted.
 *.md
 # Captured gh API responses, kept as recorded.
-plugins/pharn-gate/evals/fixtures/inputs
-# Byte copies of pharn-gate's schemas, pinned by sha256 in the tests, and reports as the CLI and Action wrote them.
-plugins/pharn-gate/tests/fixtures
+plugins/pharn-guard/evals/fixtures/inputs
+# Byte copies of pharn-guard's schemas, pinned by sha256 in the tests, and reports as the CLI and Action wrote them.
+plugins/pharn-guard/tests/fixtures
 # Scripts shipped inside skills: a formatting-only change would make skills.sh republish the skill.
 plugins/*/skills/*/scripts
 # src/phargus formats itself and plugins/phargus (npm run format there).

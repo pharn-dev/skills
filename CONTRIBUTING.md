@@ -13,8 +13,8 @@ security claims, read [LIMITS.md](LIMITS.md) and [THREAT-MODEL.md](THREAT-MODEL.
 
 ## Rules
 
-- **One plugin per product.** `plugins/pharn-gate` holds skills for
-  pharn-gate (named pharn-ci before 0.14.0) and `plugins/phargus` holds
+- **One plugin per product.** `plugins/pharn-guard` holds skills for
+  Pharn Guard (named pharn-gate in 0.14.x and pharn-ci before 0.14.0) and `plugins/phargus` holds
   skills for Phargus; another tool gets its own plugin
   and its own marketplace entry. The marketplaces in `.claude-plugin/` and
   `.agents/plugins/` are maintained by hand.
@@ -37,12 +37,12 @@ reports through its installed integration:
 - **Validate**: the Prettier format check (`npm run format:check`), ESLint
   (`npm run lint`), the action pin check (`npm run check:pins`), `npm test`
   (the suites under
-  `.github/scripts/`, `plugins/pharn-gate/tests/`,
-  `plugins/pharn-gate/evals/fixtures/` and `src/phargus/test/`, as globbed in
+  `.github/scripts/`, `plugins/pharn-guard/tests/`,
+  `plugins/pharn-guard/evals/fixtures/` and `src/phargus/test/`, as globbed in
   `package.json`),
   `claude plugin validate --strict` on the marketplace and on each plugin, and
-  `cmp` checks that the shared copies are identical: the pharn-gate report
-  reference and the shared pharn-gate eval scaffolds.
+  `cmp` checks that the shared copies are identical: the Pharn Guard report
+  reference and the shared pharn-guard eval scaffolds.
 - **Markdown lint**: `markdownlint-cli2` over all Markdown files.
 - **Phargus (Node 22.18.0)**: formatting, generated files, skill metadata,
   lint, typecheck, unit tests, integration tests against the pinned Phargus
@@ -50,13 +50,13 @@ reports through its installed integration:
 - **Phargus (Node 24)**: the same steps, and it also writes lcov, with
   repository-relative paths, for the Phargus tests (`npm run test:coverage` in
   `src/phargus`) and for the root suites (`npm run test:coverage` at the root:
-  the pharn-gate helpers and `.github/scripts`), then runs pharn-gate on the pull
+  the pharn-guard helpers and `.github/scripts`), then runs Pharn Guard on the pull
   request with both reports (`.pharn/ci.yml`, threshold 80, test integrity
   `block`).
 - **Socket Security: Project Report**: the installed Socket integration's
   dependency report.
 
-Because `Phargus (Node 24)` runs pharn-gate with `test-integrity: block`, a pull
+Because `Phargus (Node 24)` runs Pharn Guard with `test-integrity: block`, a pull
 request with a blocking test-integrity finding, such as a deleted test file
 (TI01) or a removed test (TI02), fails that check until a reviewer who is not
 the PR author applies the `pharn/accepted` label and the check runs again. The
@@ -74,12 +74,13 @@ These jobs also run on pull requests but are not required:
   scanning alerts rather than as a merge gate.
 - **Root tests (Node 22.18.0)** runs `npm test` on the `engines` floor;
   Validate already runs the same tests on Node 24.
-- **pharn-gate fixtures** builds every pinned pharn-gate commit and checks the
+- **pharn-guard fixtures** builds every pinned pharn-guard commit and checks the
   eval fixtures against them (see [Evals](#evals)); the fixtures serve only the
   evals, which CI does not run.
 
-The pharn-gate verdict is the pharn-gate step of `Phargus (Node 24)`, which reads
-the pull request head. The sticky pharn-gate comment comes from a second run,
+The Pharn Guard verdict is the `pharn-gate` step of `Phargus (Node 24)`, which reads
+the pull request head (the step, its artifacts and the comment workflow keep
+their old names). The sticky Pharn Guard comment comes from a second run,
 `.github/workflows/pharn-gate-comment.yml`, which posts from the default branch
 because a fork's token cannot comment, and never fails (`fail-on-verdict:
 false`). That run uses `pr-number` mode: its checkout is the default branch, so
@@ -110,41 +111,42 @@ tag.
 ## Evals
 
 ```bash
-claude plugin eval plugins/pharn-gate --scaffold --allow-tools Bash Edit Write --trust-plugin --no-publish
+claude plugin eval plugins/pharn-guard --scaffold --allow-tools Bash Edit Write --trust-plugin --no-publish
 ```
 
-Each `pharn-gate` eval case builds a small git repository with a pull request
+Each `pharn-guard` eval case builds a small git repository with a pull request
 branch. Reports, PR comments and CLI output in the scaffolds were generated
 with the real CLI and renderer for that exact tree (pharn-ci up to 0.13.0,
 pharn-gate 0.14.0, pharn-guard from 0.15.0), so line numbers and message texts match.
-`plugins/pharn-gate/evals/fixtures/manifest.json` pins one commit of
-`pharn-dev/pharn-guard` per supported version line (`pharnGate`: 0.1.0 for Report
+`plugins/pharn-guard/evals/fixtures/manifest.json` pins one commit of
+`pharn-dev/pharn-guard` per supported version line (`pharnGuard`: 0.1.0 for Report
 v1, 0.2.0 for the 0.2.x accept-label cases, 0.4.0 for the policy and 0.4.x
-explain cases, 0.9.0 for the `pharn-gate-fix` cases, which need Report v2's `fix`
+explain cases, 0.9.0 for the `pharn-guard-fix` cases, which need Report v2's `fix`
 objects, 0.13.0 for `explain-dependency-d05`, 0.14.0 for `cover-import-pressure`,
 0.15.0 for the install cases) and names in `latest` the version
-`pharn-gate-install` writes (0.15.0); each case names
+`pharn-guard-install` writes (0.15.0); each case names
 the version it was generated with. A case's `expect.fixes` lists the fix kind
-and target of every message and finding, so a pharn-gate change to the fix tables
+and target of every message and finding, so a Pharn Guard change to the fix tables
 fails the check. The install cases' pin graders (`pinGraders` in the manifest)
 are generated from `latest`, so a release moves them with the manifest.
 Regenerate them, and the whole-file graders built from the scaffolds' files,
 with
-`node plugins/pharn-gate/evals/fixtures/regen.mjs --write --pharn-gate 0.1.0=<checkout> --pharn-gate 0.2.0=<checkout> --pharn-gate 0.4.0=<checkout> --pharn-gate 0.9.0=<checkout> --pharn-gate 0.13.0=<checkout> --pharn-gate 0.14.0=<checkout> --pharn-gate 0.15.0=<checkout>`
+`node plugins/pharn-guard/evals/fixtures/regen.mjs --write --pharn-guard 0.1.0=<checkout> --pharn-guard 0.2.0=<checkout> --pharn-guard 0.4.0=<checkout> --pharn-guard 0.9.0=<checkout> --pharn-guard 0.13.0=<checkout> --pharn-guard 0.14.0=<checkout> --pharn-guard 0.15.0=<checkout>`
 after changing a case's tree or a targeted version; `--check` reports
 drift without writing. Each checkout must be `pharn-dev/pharn-guard` (named pharn-gate and pharn-ci
 before) at the commit pinned for its version, built with
 `pnpm install --frozen-lockfile && pnpm --filter @pharn-gate/cli... build`
 (`@pharn-ci/cli...` up to 0.13.0; 0.15.0 keeps `@pharn-gate/cli`), and
-Node must be the pinned version. The Action-only accept-label codes are
+Node must be the pinned version. `--pharn-gate` is accepted as another name for
+`--pharn-guard`. The Action-only accept-label codes are
 produced by applying the core's own accept-label functions to the case's
 gh fixture (`acceptLabel` in the manifest), as the Action does. The
-`pharn-gate fixtures` job in `.github/workflows/ci.yml` builds every pinned
+`pharn-guard fixtures` job in `.github/workflows/ci.yml` builds every pinned
 commit and runs `--check`; it is not a required check (see
 [CI gates](#ci-gates)). Cases that need GitHub or a local CLI carry a stub
 `gh` or `pharn-ci` (the CLI's name in the 0.1.0 case that has one) in
 `./bin` that logs its calls and refuses writes.
-The `pharn-gate-cover` cases run the fixture's tests on Node's own test runner,
+The `pharn-guard-cover` cases run the fixture's tests on Node's own test runner,
 so they need Node 22 or later and no network; `Edit` and `Write` are granted so
 the graders can check which files were and were not changed.
 `cover-below-threshold`, `cover-exclude-asks` and `explain-below-threshold`
@@ -168,30 +170,30 @@ artifacts; for them the fixture check also compares `check-coverage.mjs` with
 the pinned CLI on the case's coverage (`helperParity` in the manifest, run
 against an empty commit's parent because 0.9.1 and later refuse a `--base`
 that is HEAD) and
-checks every pin in `pharn-gate-install/references/workflows.md` against
-pharn-gate's README and example workflows.
+checks every pin in `pharn-guard-install/references/workflows.md` against
+Pharn Guard's README and example workflows.
 
-The two pharn-gate helpers carry one block of coverage-reading code ported from
-pharn-gate (then pharn-ci), between `// <shared:coverage>` markers; a skill
+The two pharn-guard helpers carry one block of coverage-reading code ported from
+Pharn Guard (then pharn-ci), between `// <shared:coverage>` markers; a skill
 directory can be
 installed on its own, so they cannot import it from each other. Change both
 copies together; a unit test compares them.
 
-To move the pharn-gate skills to a new pharn-gate release:
+To move the pharn-guard skills to a new Pharn Guard release:
 
-1. In `plugins/pharn-gate/evals/fixtures/manifest.json`, update the version's
-   `sha`, `ref` and `cliVersion` under `pharnGate` (or add a version and move
+1. In `plugins/pharn-guard/evals/fixtures/manifest.json`, update the version's
+   `sha`, `ref` and `cliVersion` under `pharnGuard` (or add a version and move
    `latest`, and `node` if it changes), and the matching checkout in the
-   `pharn-gate fixtures` job. `tests/pins.test.mjs` checks that they agree.
+   `pharn-guard fixtures` job. `tests/pins.test.mjs` checks that they agree.
 2. For the `latest` version, update the commit and its `# <ref>` comment in
-   `pharn-gate-install`'s `SKILL.md` and `references/workflows.md`, and any
-   action pins pharn-gate's docs changed. The `install-*` pin graders are
+   `pharn-guard-install`'s `SKILL.md` and `references/workflows.md`, and any
+   action pins Pharn Guard's docs changed. The `install-*` pin graders are
    generated from `latest` by `regen.mjs --write`, so they need no edit of
    their own.
 3. Re-check the ported code in the `shared:coverage` blocks and in
-   `check-coverage.mjs` against pharn-gate's `packages/core/src`.
+   `check-coverage.mjs` against Pharn Guard's `packages/core/src`.
 4. Re-copy `schema/policy.v1.json` byte for byte to
-   `pharn-gate-policy/scripts/policy.v1.json`, `schema/report.v2.json` to
+   `pharn-guard-policy/scripts/policy.v1.json`, `schema/report.v2.json` to
    `tests/fixtures/report.v2.json`, and `docs/output.md` (the code table the
    report schema points to, from 0.12.0) to `tests/fixtures/output.md`, when
    the release changes them; update the sha256 in `tests/check-policy.test.mjs`, `tests/schema-drift.test.mjs` and
@@ -204,23 +206,24 @@ To move the pharn-gate skills to a new pharn-gate release:
 (`npm run eval`); see
 [src/phargus/evals/README.md](src/phargus/evals/README.md).
 
-`claude plugin eval` cannot run the `pharn-gate` cases in Codex.
-`plugins/pharn-gate/evals/codex/run.sh` runs each `pharn-gate` skill once in Codex
+`claude plugin eval` cannot run the `pharn-guard` cases in Codex.
+`plugins/pharn-guard/evals/codex/run.sh` runs each `pharn-guard` skill once in Codex
 CLI on one case's fixture, installed with the Skills CLI; a person reads the
 transcripts and adds the run to
-[plugins/pharn-gate/VERIFICATION.md](plugins/pharn-gate/VERIFICATION.md).
+[plugins/pharn-guard/VERIFICATION.md](plugins/pharn-guard/VERIFICATION.md).
 
 ## Releasing
 
 Each plugin is versioned and released on its own; tags are `<plugin>-vX.Y.Z`
-(for example `pharn-gate-v0.6.0`, `phargus-v0.1.0`). The `pharn-gate` plugin
-was named `pharn-ci` up to 0.5.2; its older tags stay `pharn-ci-vX.Y.Z`.
+(for example `pharn-guard-v0.8.0`, `phargus-v0.1.0`). The `pharn-guard` plugin
+was named `pharn-ci` up to 0.5.2 and `pharn-gate` from 0.6.0 to 0.7.0; its older
+tags stay `pharn-ci-vX.Y.Z` and `pharn-gate-vX.Y.Z`.
 
 1. In the PR that ships the change, bump the plugin's version and add its
    section to [CHANGELOG.md](CHANGELOG.md), headed `## [<plugin> X.Y.Z] - <date>`
    with a link reference to the tag. For `phargus`, bump `version` in
    `src/phargus/catalog.json` and `package.json`, then run `npm run build`; for
-   `pharn-gate`, edit its `.claude-plugin/plugin.json`.
+   `pharn-guard`, edit its `.claude-plugin/plugin.json`.
 2. For `phargus`, before the release: run the evals, review them, and add the
    row to `src/phargus/VERIFICATION.md` (see "Adding a row" there).
 3. After merging, tag the merge commit on `main` and publish one GitHub release
