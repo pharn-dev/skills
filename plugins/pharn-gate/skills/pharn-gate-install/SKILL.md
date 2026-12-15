@@ -18,7 +18,7 @@ Action `pharn-dev/pharn-ci`, the CLI `pharn-ci`), 0.14.x as pharn-gate
 (`pharn-dev/pharn-gate`, the CLI `pharn-gate`), and from 0.15.0 the
 repository is `pharn-dev/pharn-guard` and the CLI is on npm as `pharn-guard`.
 GitHub documents no redirect for an action of a renamed repository. A test
-found the old paths still resolve: pharn-loop run 49548574949 (2026-12-15,
+found the old paths still resolved: pharn-loop run 49548574949 (2026-12-15,
 13:14 UTC, after the repository was renamed to pharn-guard) called the Action
 as `pharn-dev/pharn-ci`, `pharn-dev/pharn-gate` and `pharn-dev/pharn-guard`,
 and all three passed. That is one run, not a guarantee GitHub gives, so this

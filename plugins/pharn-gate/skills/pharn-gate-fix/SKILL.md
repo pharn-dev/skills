@@ -117,9 +117,10 @@ behaviour change), stop and report the case instead of making it.
   pass.
 - If a command needs a tool or dependency that is not installed, ask before
   installing it.
-- With a local CLI (`pharn-guard`, or `pharn-gate` or `pharn-ci` in an older
-  install), run `pharn-guard check --format json` with the
-  workflow's settings and list the fixes again. Otherwise say that the next CI
+- With a local CLI, run its `check --format json` with the workflow's
+  settings and list the fixes again: `pharn-guard check` from 0.15.0, whose
+  package also installs the old commands, `pharn-gate check` for an installed
+  0.14.x and `pharn-ci check` before. Otherwise say that the next CI
   run is the check.
 
 Your answer names:

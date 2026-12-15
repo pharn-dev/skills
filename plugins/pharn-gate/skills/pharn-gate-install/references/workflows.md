@@ -573,7 +573,7 @@ line or, from before the renames, a `uses: pharn-dev/pharn-gate@` line
 0.13.x), with a SHA and a `# vX.Y.Z` comment, or a tag. The same commits are
 in the repository under every name. GitHub documents no redirect for an
 action of a renamed repository, but a test found that the old paths still
-resolve: pharn-loop run 49548574949 (2026-12-15, 13:14 UTC, after the
+resolved: pharn-loop run 49548574949 (2026-12-15, 13:14 UTC, after the
 repository was renamed to pharn-guard) called the Action as
 `pharn-dev/pharn-ci`, `pharn-dev/pharn-gate` and `pharn-dev/pharn-guard`, and
 all three passed. One run is no guarantee, and the redirect would end if a

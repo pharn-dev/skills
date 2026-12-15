@@ -140,10 +140,10 @@ Follow [references/tests.md](references/tests.md):
 - If the run needs a tool or dependency that is not installed, ask before
   installing it.
 - Re-check the listed lines:
-  - **With a local CLI** (`pharn-guard`, or `pharn-gate` or `pharn-ci` in an
-    older install), run
-    `pharn-guard check --format json --base <base>` with the workflow's
-    settings. That is the check's own number.
+  - **With a local CLI**, run its `check --format json --base <base>` with
+    the workflow's settings: `pharn-guard check` from 0.15.0, whose package
+    also installs the old commands, `pharn-gate check` for an installed 0.14.x
+    and `pharn-ci check` before. That is the check's own number.
   - **Otherwise**, save the report as JSON and run
     `node <skill-dir>/scripts/check-lines.mjs --report <report.json>
     --coverage <coverage file> [--coverage <file>]... --base <base>
