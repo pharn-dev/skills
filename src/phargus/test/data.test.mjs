@@ -580,3 +580,58 @@ test('summary keeps the first 10 new-since-commit alerts and the last regression
   ]);
   assert.equal(result.quality.invalidRecords, 0);
 });
+
+test('an "error" or "header" log envelope without agent fields stays a log', () => {
+  for (const log of [
+    { event: 'error', data: { msg: 'db timeout' } },
+    { event: 'error', data: null },
+    { event: 'header', data: { msg: 'request headers', host: 'example.test' } },
+  ])
+    assert.equal(classifyLine(JSON.stringify(log)).kind, 'log', JSON.stringify(log));
+  // An agent field in the payload still marks a malformed envelope as corrupt data.
+  for (const broken of [
+    { event: 'error', data: { origin: 'uncaught' } },
+    { event: 'error', data: { frames: [] } },
+    { event: 'header', data: { pid: 1234, commit: 7 } },
+  ])
+    assert.equal(classifyLine(JSON.stringify(broken)).kind, 'invalid', JSON.stringify(broken));
+});
+
+test('an errors-only window does not widen the runtime period', async () => {
+  const errorsOnly = {
+    ...window(0),
+    count: 0,
+    eventLoop: { max: 0, p99: 0, mean: 0 },
+    memory: { heapUsedLast: 0, heapUsedMax: 0, rssLast: 0, rssMax: 0 },
+    gc: { count: 0, totalPause: 0, maxPause: 0 },
+    backpressure: { events: 0, totalStall: 0, maxStall: 0 },
+    errors: { count: 1, items: [] },
+  };
+  async function* events() {
+    for (const data of [errorsOnly, window(1000), window(2000), span(500, 100_000_000)]) {
+      const record = parseRecord(data);
+      assert(record, 'expected a valid record');
+      yield record;
+    }
+  }
+  const summary = await summarizeEvents(events(), 'windows', quality());
+  assert.deepEqual(summary.period, { startMs: 1000, endMs: 3000, durationMs: 2000 });
+  assert.equal(summary.errors.count, 1);
+  // The span started in the unmeasured window, so it is outside the runtime period.
+  assert.equal(summary.requests.inPeriod, 0);
+  assert.equal(summary.requests.outsidePeriod, 1);
+});
+
+test('event-loop maxima are null, not missing, when every sample was suspended', async () => {
+  async function* events() {
+    for (const timestamp of [1000, 2000]) {
+      const record = parseRecord(sample(timestamp, { suspendedMs: 900 }));
+      assert(record, 'expected a valid sample');
+      yield record;
+    }
+  }
+  const summary = await summarizeEvents(events(), 'suspended', quality());
+  assert.equal(summary.metrics.eventLoopMaxNs, null);
+  assert.equal(summary.metrics.maxSampleP99Ns, null);
+  assert.ok(Object.hasOwn(summary.metrics, 'eventLoopMaxNs'));
+});

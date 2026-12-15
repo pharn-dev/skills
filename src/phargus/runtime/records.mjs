@@ -369,8 +369,20 @@ function phargusShaped(raw) {
       typeof raw.ruleId === 'string' ||
       raw.kind === 'new-since-commit' ||
       // A known event name with a data field is an envelope even when its payload is malformed.
-      (oneOf(recordKinds, raw.event) && Object.hasOwn(raw, 'data')))
+      // "error" and "header" are common log event names too, so those envelopes also need an
+      // agent field in an object payload: {"event":"error","data":{"msg":"db timeout"}} is a log.
+      (oneOf(recordKinds, raw.event) && Object.hasOwn(raw, 'data') && envelopePayload(raw)))
   );
+}
+
+/** @param {Record<string, unknown>} raw */
+function envelopePayload(raw) {
+  const { event, data } = raw;
+  if (event !== 'error' && event !== 'header') return true;
+  if (!object(data)) return false;
+  return event === 'error'
+    ? oneOf(ERROR_ORIGINS, data.origin) || Array.isArray(data.frames)
+    : typeof data.pid === 'number' || typeof data.commitIgnored === 'number';
 }
 
 /**
@@ -440,6 +452,38 @@ export async function* fileEvents(path, status, options = {}) {
   } finally {
     stream.destroy();
   }
+}
+
+/** @param {number[]} values */
+export function median(values) {
+  if (!values.length) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  const middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[middle] : Math.round((sorted[middle - 1] + sorted[middle]) / 2);
+}
+
+const SPACING_LIMIT = 1000;
+
+/**
+ * The median spacing of the first 1,000 raw sample timestamps, for a run that judges gaps at an
+ * interval it was given or defaulted (collect, rules). A median far from that interval means the
+ * agent samples at another one, and its gaps and stalls are miscounted until --interval-ms names it.
+ */
+export function spacingTracker() {
+  /** @type {number[]} */ const spacing = [];
+  /** @type {number | undefined} */ let previous;
+  return {
+    /** @param {Event} record */
+    add(record) {
+      if (record.event !== 'sample' || spacing.length >= SPACING_LIMIT) return;
+      const { timestamp } = record.data;
+      if (previous !== undefined && timestamp > previous) spacing.push(timestamp - previous);
+      previous = timestamp;
+    },
+    observedIntervalMs() {
+      return median(spacing);
+    },
+  };
 }
 
 /**

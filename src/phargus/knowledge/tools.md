@@ -40,7 +40,9 @@ report malformed Phargus records: a JSON object with a numeric timestamp or star
 eventLoop, type "span", type "header" with a numeric pid or commitIgnored, type "error" with
 an agent origin (uncaught, rejection, handled) or a frames array, a string ruleId, kind "new-since-commit", or a Phargus
 event envelope, and recognizable truncated Phargus JSON. A log line whose only Phargus-like
-field is type "error" or "header" is a log. A capture manifest whose quality.invalidRecords or
+field is type "error" or "header" is a log, and so is an "error" or "header" event envelope
+whose data has no agent field (origin or frames for error, a numeric pid or commitIgnored for
+header). A capture manifest whose quality.invalidRecords or
 quality.ignoredLogs is not a non-negative integer is refused.
 Collection fails on corrupt data in both file and --follow modes.
 Invalid records are not zeros. rules buffers its input, so replay keeps a 10,000-event
@@ -50,6 +52,8 @@ the collector skipped (other-process when the file holds more than one pid, such
 restart appending to it, malformed or foreign); replay one process at a time. Raw errors
 without samples replay over errors-only windows (count 0), whose eventLoop, memory, gc and
 backpressure fields are zeros nothing measured: a rule result on them is not a measurement.
+Raw errors next to aggregated windows are refused, as raw samples are: no window would
+count them.
 
 Summarize and compare need no installed Phargus. doctor, collect, heap and rules load
 the target application's tested Phargus installation. Every result is JSON with
@@ -75,7 +79,11 @@ recorded in its manifest, then declared conditions intervalMs, then 1000.
 coverage.samplingIntervalSource reports flag, manifest, conditions or default.
 compare derives each side from its own manifest unless --interval-ms is passed.
 That precedence applies to capture, summarize and compare. --interval-ms also applies to
-collect and rules, which read no manifest or conditions and default to 1000.
+collect and rules, which read no manifest or conditions and default to 1000. Their results
+carry sampling: intervalMs, source (flag or default) and observedIntervalMs, the median
+spacing of the first 1,000 raw samples. When observedIntervalMs differs from intervalMs, the
+agent samples at another interval and gaps and stalls are miscounted: run again with
+--interval-ms set to it.
 --window-ms selects replay/collector aggregation, default 1000.
 Capture conditions are user-supplied JSON, not an environment dump. Comparison expects
 workload, concurrency, requests, warmupMs, durationMs, nodeVersion, machine, intervalMs
@@ -106,7 +114,8 @@ foreign); they are missing from the windows, and stderr has a records-ignored ev
 first time each reason occurs. The collector follows the first pid on the stream, so a
 restart appending to the followed file shows as other-process: restart collect with it.
 Its quality reports gaps, stalled samples, suspended samples and loss as summarize does,
-over the records read before the run stopped. --follow continues across the agent's
+over the followed process's records read before the run stopped. --follow continues across the agent's
 rotation: it finishes the renamed `<file>.1`, then reads the new file from its start. A
-truncated file, or a second rotation before the renamed file was read, ends the run with an
-error; start a fresh collection.
+truncated file, a second rotation before the renamed file was read, a removed file, or a file
+replaced without a rotation (no `<file>.1`) ends the run with an error; start a fresh
+collection.

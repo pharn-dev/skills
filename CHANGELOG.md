@@ -47,6 +47,29 @@ plugin and its version, and its tag is `<plugin>-vX.Y.Z`, for example
 
 ### Fixed
 
+- `phargus`: `collect --follow` stops with an error when the followed file is
+  removed. It used to wait forever. A file replaced without a rotation (no
+  `<file>.1`) now says so, instead of reporting a second rotation (CORE-1196).
+- `phargus`: an errors-only window (count 0) no longer widens a summary's
+  runtime period, as a raw error never did. The wider period moved spans into
+  the period and could make a controlled comparison inconclusive (CORE-1196).
+- `phargus`: `rules` refuses raw errors next to aggregated windows, as it
+  refuses raw samples. No window counted them, so a rule on errors was
+  replayed without them (CORE-1196).
+- `phargus`: with `--allow-logs`, an `error` or `header` event envelope whose
+  data has no agent field, such as `{"event":"error","data":{"msg":"db timeout"}}`,
+  is a log, not a corrupt Phargus record that fails `collect` (CORE-1196).
+- `phargus`: `collect` judges quality over the process the collector follows
+  (the first pid), so a second process on the stream no longer shows as gaps
+  and counter resets. `ignoredRecords` counts an ignored reason that a later
+  Phargus adds instead of reporting it as null (CORE-1196).
+- `phargus`: `collect` and `rules` results carry `sampling`: the interval gaps
+  were judged at, whether it came from `--interval-ms` or the 1000 ms default,
+  and the observed spacing of raw samples. An agent sampling at another
+  interval no longer reads as a gap on every sample with no hint why
+  (CORE-1196).
+- `phargus`: a summary's `eventLoopMaxNs` and `maxSampleP99Ns` are `null`, not
+  missing, when every raw sample was suspended (CORE-1196).
 - Repository (no plugin version change): the README status line no longer
   says that `pharn-gate-fix` can tell a PR author to apply the accept label:
   `pharn-ci` 0.4.2 fixed that (CORE-373), and the line says that no eval run
