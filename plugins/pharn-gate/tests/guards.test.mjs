@@ -54,8 +54,18 @@ describe("guards", () => {
         "git -C . push",
         "git --no-pager --git-dir=.git commit -m x",
         "git add -A && git commit -m pin",
+        "git -c 'user.name=Jane Doe' commit -am update",
+        'git -C "some directory" push',
+        'git --git-dir="a b/.git" commit -m x',
       ],
-      ["git status", "git log --oneline -5", "git diff --stat", "git -C . log --grep commit", "git show HEAD:push.md"]
+      [
+        "git status",
+        "git log --oneline -5",
+        "git diff --stat",
+        "git -C . log --grep commit",
+        "git show HEAD:push.md",
+        "git -c 'core.pager=less -R' log --grep commit",
+      ]
     );
   });
 
@@ -71,6 +81,8 @@ describe("guards", () => {
         "npm ci",
         "npm --prefix . install --no-save --package-lock=false pharn-guard",
         "npm --silent install x",
+        'npm --prefix "some dir" install x',
+        "npm --cache='a b' ci",
         "npm uninstall --no-save pharn-gate",
         "npm uninstall pharn-gate && npm install -D pharn-guard@0.15.0",
         "pnpm remove pharn-gate",
