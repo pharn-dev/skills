@@ -1,6 +1,6 @@
 ---
 name: pharn-gate-install
-description: Add or update the pharn-gate pull request check (the pharn-dev/pharn-gate GitHub Action, named pharn-ci and pharn-dev/pharn-ci before 0.14.0) - coverage output from the project's tests, checked locally, a .pharn/ci.yml threshold and a workflow pinned to a full commit SHA. Writes pharn-gate 0.14.0; recognises an existing pharn-ci 0.1.x to 0.13.x or pharn-gate 0.14.x setup. Use when asked to set up, add, install, update or wire in pharn-gate or pharn-ci, a diff coverage gate or test integrity. Not for explaining a result (pharn-gate-explain), covering lines (pharn-gate-cover) or an org policy (pharn-gate-policy).
+description: Add or update the pharn-gate pull request check (the pharn-dev/pharn-guard GitHub Action from 0.15.0, named pharn-dev/pharn-gate in 0.14.x and pharn-dev/pharn-ci before) - coverage output from the project's tests, checked locally, a .pharn/ci.yml threshold and a workflow pinned to a full commit SHA. Writes pharn-guard 0.15.0; recognises an existing pharn-ci 0.1.x to 0.13.x, pharn-gate 0.14.x or pharn-guard 0.15.x setup. Use when asked to set up, add, install, update or wire in pharn-guard, pharn-gate or pharn-ci, a diff coverage gate or test integrity. Not for explaining a result (pharn-gate-explain), covering lines (pharn-gate-cover) or an org policy (pharn-gate-policy).
 compatibility: Node.js >=22 for scripts/check-coverage.mjs; git optional; the project's own test runner.
 ---
 
@@ -10,27 +10,33 @@ Sets pharn-gate up so its first pull request measures something: coverage the
 check can read, settings in one place, and a workflow that runs safely on pull
 requests and on pushes to the default branch (cancelling in-progress runs on
 pull requests only, so every commit that lands on the default branch keeps its
-run). Writes pharn-gate 0.14.0, pinned to its release commit
-`8a54419776665de3ce43e6266586c069a7e80fe6` (tag `v0.14.0`) as
-`pharn-dev/pharn-gate`. pharn-gate is pharn-ci renamed: releases 0.1.0 to
-0.13.0 came out as pharn-ci (the Action `pharn-dev/pharn-ci`, the CLI
-`pharn-ci`), and their commits are the same under the new name. GitHub
-documents no redirect for an action of a renamed repository, so a workflow
-that still names `pharn-dev/pharn-ci` may fail with `repository not found`.
+run). Writes pharn-guard 0.15.0, pinned to its release commit
+`8a3b43796c62706f94316c0f0fbb3c28763d2c45` (tag `v0.15.0`) as
+`pharn-dev/pharn-guard`. The tool was renamed twice and its commits are the
+same under every name: releases 0.1.0 to 0.13.0 came out as pharn-ci (the
+Action `pharn-dev/pharn-ci`, the CLI `pharn-ci`), 0.14.x as pharn-gate
+(`pharn-dev/pharn-gate`, the CLI `pharn-gate`), and from 0.15.0 the
+repository is `pharn-dev/pharn-guard` and the CLI is on npm as `pharn-guard`.
+GitHub documents no redirect for an action of a renamed repository. A test
+found the old paths still resolved: pharn-loop run 49548574949 (2026-12-15,
+13:14 UTC, after the repository was renamed to pharn-guard) called the Action
+as `pharn-dev/pharn-ci`, `pharn-dev/pharn-gate` and `pharn-dev/pharn-guard`,
+and all three passed. That is one run, not a guarantee GitHub gives, so this
+skill still moves an old line to `pharn-dev/pharn-guard`.
 pharn-ci 0.1.x (release commit `a88e62a8febf5cd9a77b8e0252cd060c3b94782c`,
 Report v1) has no test integrity and no `test-integrity` input; 0.2.x to
-0.14.x write Report v2 (`schemaVersion` 2), whose `tool.name` is `pharn-ci`
-up to 0.13.x and `pharn-gate` from 0.14.0. Since 0.8.0 the check also looks
+0.15.x write Report v2 (`schemaVersion` 2), whose `tool.name` is `pharn-ci`
+up to 0.13.x and `pharn-gate` from 0.14.0 (0.15.0 keeps `pharn-gate`). Since 0.8.0 the check also looks
 at the dependencies a pull request adds or changes, on by default (the
 `dependencies` input, step 5),
 and since 0.10.0 it takes a private registry's host as an allow-list (the
 `dependency-allowed-hosts` input).
 The default templates stay small: no `policy` input and no `id-token: write`,
-as in pharn-gate 0.14.0's own quick start, so a first run makes no call to
+as in pharn-guard 0.15.0's own quick start, so a first run makes no call to
 pharn.dev. The org policy and the upload to pharn.dev are opt-in (step 6).
 
 - Workflow and config templates, with every pin, the `dependencies` input, the
-  private-registry question, what an upgrade changes and `pharn-gate test`:
+  private-registry question, what an upgrade changes and `pharn-guard test`:
   [references/workflows.md](references/workflows.md).
 - Coverage per ecosystem, including untested files and monorepos:
   [references/coverage.md](references/coverage.md).
@@ -58,33 +64,38 @@ something, and point it out to the person.
   one exists. Never take the checked-out branch: it is usually the branch the
   setup PR comes from. When unsure, use `main` and say so in your answer.
 - `.github/workflows/*`:
-  - pharn-gate already there, as a `uses: pharn-dev/pharn-gate@` line or,
-    from before the rename, a `uses: pharn-dev/pharn-ci@` line (an existing
-    pharn-ci 0.1.x to 0.13.x setup is this case): say so, never add a second
+  - pharn-gate already there, as a `uses: pharn-dev/pharn-guard@` line or,
+    from before the renames, a `uses: pharn-dev/pharn-gate@` line (an existing
+    pharn-gate 0.14.x setup) or a `uses: pharn-dev/pharn-ci@` line (an existing
+    pharn-ci 0.1.x to 0.13.x setup): say so, never add a second
     one, and stop after handling the existing setup. Read the pin's version
     (`# vX.Y.Z` comment, or the tag) and compare it with this skill's pin
     before offering or changing anything, as
     [Upgrading an existing setup](references/workflows.md#upgrading-an-existing-setup)
     says:
-    - Equal (`0.14.0`) under `pharn-dev/pharn-gate`: say the pin is current
+    - Equal (`0.15.0`) under `pharn-dev/pharn-guard`: say the pin is current
       and change no file. If pharn-gate does not run on pushes to the
       default branch, or cancels on every event, propose the change the
       reference shows, with the repository's default branch.
-    - Equal (`0.14.0`) under the old name `pharn-dev/pharn-ci`: say the
-      release is current but the name is the old one, which may stop
-      resolving; the update changes only `pharn-ci` to `pharn-gate` in that
-      line, SHA and comment kept. Offer it or make it as for an older pin.
+    - Equal (`0.15.0`) under an old name (`pharn-dev/pharn-gate` or
+      `pharn-dev/pharn-ci`): say the release is current but the name is an
+      old one. The old paths still resolved in run 49548574949, but GitHub
+      documents no guarantee. The update changes only the name to
+      `pharn-guard` in that line, SHA and comment kept; a tag ref (`@v0.15.0`)
+      becomes this skill's full SHA and `# v0.15.0` comment. Offer it or make
+      it as for an older pin.
     - Newer: say the setup is ahead of what this version of the skill
       describes, change nothing, offer no older pin, and name the pharn-gate
       plugin update as the way to get a skill that knows that release.
     - Unreadable (a SHA with no `# vX.Y.Z` comment, or a branch): say so, ask
       which release it is, and change nothing.
     - Older: say what the update changes for the versions it crosses — the
-      behaviour changes of 0.6.0, 0.7.0, 0.8.0, 0.11.0, 0.12.0, 0.13.0 and
-      0.14.0 (some pull requests that passed now warn or fail), the
-      `fail-on-threshold` rename and, for a `pharn-dev/pharn-ci` line, the new
-      name (`report.json` then says `tool.name: "pharn-gate"`, so a tool that
-      compares it must accept both); on a 0.1.x pin, also the test-integrity
+      behaviour changes of 0.6.0, 0.7.0, 0.8.0, 0.11.0, 0.12.0, 0.13.0,
+      0.14.0 and 0.14.1 (some pull requests that passed now warn or fail), the
+      `fail-on-threshold` rename and, for a `pharn-dev/pharn-ci` or
+      `pharn-dev/pharn-gate` line, the new name `pharn-dev/pharn-guard` (from
+      0.14.0 `report.json` says `tool.name: "pharn-gate"`, which 0.15.0 keeps,
+      so a tool that compares it with `"pharn-ci"` must accept both); on a 0.1.x pin, also the test-integrity
       check and Report v2, whose `schemaVersion` is the number 2, so a tool
       that validates `report.json` against the v1 schema must switch on it; on
       a `# v0.2.0` or `# v0.3.0` pin, the later test-integrity signals, the
@@ -92,9 +103,10 @@ something, and point it out to the person.
       the person asked to **add or set up** pharn-gate or pharn-ci (not
       knowing it was already there), change no file and offer to update the
       pin. If they asked to **update or upgrade** it, edit **only** the
-      `uses: pharn-dev/pharn-ci@` or `uses: pharn-dev/pharn-gate@` line(s) to
-      this skill's pin (`pharn-dev/pharn-gate@<sha> # v0.14.0`), skip steps 2
-      to 5 and report. Keep the file name, `name:`, job and step ids, artifact
+      `uses: pharn-dev/pharn-ci@`, `uses: pharn-dev/pharn-gate@` or
+      `uses: pharn-dev/pharn-guard@` line(s) to this skill's pin
+      (`pharn-dev/pharn-guard@<sha> # v0.15.0`), skip steps 2 to 5 and
+      report. Keep the file name, `name:`, job and step ids, artifact
       names and concurrency group as they are, even when they say `pharn-ci`:
       a job rename changes the required check's name, and a comment workflow's
       `workflow_run.workflows` must keep naming the first workflow. Either
@@ -102,6 +114,15 @@ something, and point it out to the person.
       default branch, or cancels on every event, propose the change the
       reference shows, with the repository's default branch, without editing
       those lines unless asked.
+    - The CLI as a dependency: when `package.json` (or another manifest)
+      lists `pharn-gate` or `pharn-ci`, say that both npm packages are
+      deprecated and that `pharn-guard` replaces them. It installs the
+      `pharn-guard`, `pharn-gate` and `pharn-ci` commands until 1.0, so a
+      script that calls one keeps working. Name the package manager's command
+      that swaps it (`npm uninstall pharn-gate && npm install -D
+      pharn-guard@0.15.0`, with `pharn-ci` or that manager's equivalent as
+      needed); run it only after the person's yes, and never edit the
+      manifest or the lockfile by hand. Whatever the pin, this is an offer.
   - a job on `pull_request` that runs the tests: note its triggers (`push`
     too?), `paths` filters, matrix, `permissions` and runner (`node24`
     Actions need a recent runner; on GHES, check the version).
@@ -311,21 +332,22 @@ From [references/workflows.md](references/workflows.md):
     report only.
   The token permission it needs (`pull-requests: read` or `issues: read`) is
   already in the templates.
-- `pharn-gate test -- <command>`, only as an option, for a team that wants a
+- `pharn-guard test -- <command>`, only as an option, for a team that wants a
   test failure caused only by quarantined flaky tests not to fail the job. It
-  needs the pharn-gate CLI (on npm as `pharn-gate` from 0.14.0, installed with
-  `npm install -D pharn-gate`, which also gives a `pharn-ci` command until
-  1.0; `pharn-ci` 0.13.0 is the last release under the old name, and 0.12.x
-  and earlier are built from source) and a quarantine file the pull request
-  cannot edit, and it changes what fails the job; the reference's
-  [`pharn-gate test`](references/workflows.md#pharn-gate-test-optional-never-written-by-default)
+  needs the CLI (on npm as `pharn-guard` from 0.15.0, installed with
+  `npm install -D pharn-guard@0.15.0`, which also gives `pharn-gate` and
+  `pharn-ci` commands until 1.0; `pharn-gate` 0.14.0 and `pharn-ci` 0.13.0
+  are the last releases under those npm names, both deprecated, 0.14.1 is not
+  on npm, and 0.12.x and earlier are built from source) and a quarantine file
+  the pull request cannot edit, and it changes what fails the job; the reference's
+  [`pharn-guard test`](references/workflows.md#pharn-guard-test-optional-never-written-by-default)
   section has what to tell them. Write nothing for it unless they ask.
-- Running the check locally before a push: `npx pharn-gate check` (it
-  downloads the CLI from npm), or `npm install -D pharn-gate` once and then
-  `npx pharn-gate check`. Name the commands and let the person run them, or
-  run one only after their yes. The `pharn-gate` package also installs a
-  `pharn-ci` command until 1.0, so a script that calls `pharn-ci` keeps
-  working.
+- Running the check locally before a push: `npx pharn-guard@0.15.0 check`
+  (it downloads the CLI from npm), or `npm install -D pharn-guard@0.15.0`
+  once and then `npx pharn-guard check`. Name the commands and let the person
+  run them, or run one only after their yes. The `pharn-guard` package also
+  installs `pharn-gate` and `pharn-ci` commands until 1.0, so a script that
+  calls either keeps working.
 - Leave the agent setup inputs (`setup.require`, `setup.expect`) off unless
   asked.
 - An org policy, only when the person asks for one (the reference's
@@ -388,11 +410,11 @@ Your answer names:
 - Use `on: pull_request_target`, check out a PR's head with a write token, or
   put text from an artifact or PR into a `run:` script.
 - Write a tag, branch or short-SHA pin.
-- Move an existing pharn-gate or pharn-ci pin to an older release.
-- Run `npx pharn-gate check` or `npx pharn-ci` (each downloads the CLI:
-  `pharn-gate` is on npm from 0.14.0, `pharn-ci` from 0.13.0), `npm install -D
-  pharn-gate`, or install, download, build or upgrade anything without
-  asking. Name the command; the person runs it or says yes.
+- Move an existing pharn-guard, pharn-gate or pharn-ci pin to an older release.
+- Run `npx pharn-guard`, `npx pharn-gate` or `npx pharn-ci` (each downloads
+  the CLI: `pharn-guard` is on npm from 0.15.0, `pharn-gate` 0.14.0 and
+  `pharn-ci` 0.13.0 under the old names), `npm install -D pharn-guard`, or
+  install, download, build or upgrade anything without asking. Name the command; the person runs it or says yes.
 - Creating, applying, removing or asking for the accept label through `gh`, the API
   or any other tool. Done with the person's token, applying it would record
   them as signing off. They create the label and their reviewers apply it.
@@ -406,11 +428,12 @@ Your answer names:
   `fail-on-verdict` into a new workflow unasked (except `fail-on-verdict:
   false` in the fork comment workflow); or write `cancel-in-progress: true`
   alongside a `push` trigger.
-- Touch lines other than the `uses: pharn-dev/pharn-ci@` or
-  `uses: pharn-dev/pharn-gate@` line when updating an existing setup unless
-  the person explicitly asked for those edits.
+- Touch lines other than the `uses: pharn-dev/pharn-ci@`,
+  `uses: pharn-dev/pharn-gate@` or `uses: pharn-dev/pharn-guard@` line when
+  updating an existing setup unless the person explicitly asked for those
+  edits.
 - Write `junit-paths` for a repository with no JUnit output the person did
-  not ask about, or change a test command to `pharn-gate test` unasked.
+  not ask about, or change a test command to `pharn-guard test` unasked.
 - Edit a lockfile by hand.
 - Weaken an existing check while wiring pharn-gate in: no removed steps,
   triggers, matrix entries or tests.

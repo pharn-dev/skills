@@ -9,8 +9,8 @@
 Ask in plain language. The agent checks before it changes anything, shows you
 the evidence, and leaves the decisions that matter to you. Two plugins:
 `pharn-gate` sets up, explains and closes the gaps the
-[pharn-gate](https://github.com/pharn-dev/pharn-gate) pull request check
-(named pharn-ci before 0.14.0) reports, and
+[pharn-guard](https://github.com/pharn-dev/pharn-guard) pull request check
+(named pharn-gate in 0.14.x and pharn-ci before 0.14.0) reports, and
 `phargus` sets up and diagnoses Node.js applications with
 [Phargus](https://github.com/pharn-dev/phargus).
 
@@ -28,8 +28,10 @@ npx skills add pharn-dev/skills
 </div>
 
 > **Status:** `pharn-gate` is ready to use with Claude Code and covers
-> pharn-gate 0.14.x and pharn-ci 0.1.x to 0.13.x (the tool's name before
-> 0.14.0; the plugin was named `pharn-ci` up to its 0.5.2). In Codex CLI
+> pharn-guard 0.15.x, pharn-gate 0.14.x and pharn-ci 0.1.x to 0.13.x (the
+> tool's earlier names; the plugin was named `pharn-ci` up to its 0.5.2).
+> `pharn-gate-install` writes pharn-guard 0.15.0 from the plugin's 0.7.0, and
+> no eval run covers 0.7.0 yet. In Codex CLI
 > 0.170.0, explain, cover and policy are verified by one run each; install and
 > fix are not. One recorded eval run, before the rename, passed 24 of 32
 > `pharn-ci` cases, mostly failing on grader defects. In that run
@@ -62,11 +64,11 @@ npx skills add pharn-dev/skills
 
 | Plugin | Skill | What it does for you |
 | ------ | ----- | -------------------- |
-| `pharn-gate` | `pharn-gate-install` | Adds [pharn-gate](https://github.com/pharn-dev/pharn-gate) to a repository, or updates an existing pharn-ci setup: coverage output from your own test run, checked locally the way pharn-gate reads it, a `.pharn/ci.yml` with the threshold, and a workflow pinned to a full commit SHA with the test-integrity check (an org policy only when you ask). Never uses `pull_request_target`, asks before installing anything, and leaves the accept label to you. |
-| | `pharn-gate-explain` | Explains a [pharn-gate](https://github.com/pharn-dev/pharn-gate) or pharn-ci verdict and each message code from its report, PR comment or job log, including test-integrity, org policy and agent-config secret findings and the accept label, finds the cause in your repository and says what would fix it. Changes nothing unless you ask, and never applies the label. |
+| `pharn-gate` | `pharn-gate-install` | Adds [pharn-guard](https://github.com/pharn-dev/pharn-guard) to a repository, or updates an existing pharn-ci or pharn-gate setup to `pharn-dev/pharn-guard`: coverage output from your own test run, checked locally the way pharn-gate reads it, a `.pharn/ci.yml` with the threshold, and a workflow pinned to a full commit SHA with the test-integrity check (an org policy only when you ask). Never uses `pull_request_target`, asks before installing anything, and leaves the accept label to you. |
+| | `pharn-gate-explain` | Explains a [pharn-guard](https://github.com/pharn-dev/pharn-guard), pharn-gate or pharn-ci verdict and each message code from its report, PR comment or job log, including test-integrity, org policy and agent-config secret findings and the accept label, finds the cause in your repository and says what would fix it. Changes nothing unless you ask, and never applies the label. |
 | | `pharn-gate-cover` | Writes tests for the added lines pharn-gate lists as uncovered, re-checks them against a fresh coverage report, and never lowers the threshold, excludes files or adds coverage-ignore comments. |
-| | `pharn-gate-policy` | Drafts an org policy for [pharn-gate](https://github.com/pharn-dev/pharn-gate) 0.14.x and pharn-ci 0.4.x to 0.13.x (coverage floor, test-integrity severities, agent settings and MCP rules, protected paths for agent PRs), checks it offline with a bundled checker against pharn-gate's policy schema, and says how to turn it on. Writes only the policy file you ask for and never weakens an existing policy on its own. |
-| | `pharn-gate-fix` | Works through the fix hints of a [pharn-gate](https://github.com/pharn-dev/pharn-gate) 0.14.x or pharn-ci 0.9.x to 0.13.x report: lists each finding's `fix` object (kind, hint, target) with a bundled checker, writes tests for `add-test`, restores or reverts only the findings you ask it to fix, and hands `request-review`, `split-pr` and `none` to a person. Never moves the gate or treats a hint as proof. |
+| | `pharn-gate-policy` | Drafts an org policy for [pharn-guard](https://github.com/pharn-dev/pharn-guard) 0.15.x, pharn-gate 0.14.x and pharn-ci 0.4.x to 0.13.x (coverage floor, test-integrity severities, agent settings and MCP rules, protected paths for agent PRs), checks it offline with a bundled checker against pharn-gate's policy schema, and says how to turn it on. Writes only the policy file you ask for and never weakens an existing policy on its own. |
+| | `pharn-gate-fix` | Works through the fix hints of a [pharn-guard](https://github.com/pharn-dev/pharn-guard) 0.15.x, pharn-gate 0.14.x or pharn-ci 0.9.x to 0.13.x report: lists each finding's `fix` object (kind, hint, target) with a bundled checker, writes tests for `add-test`, restores or reverts only the findings you ask it to fix, and hands `request-review`, `split-pr` and `none` to a person. Never moves the gate or treats a hint as proof. |
 | `phargus` | `phargus-setup` | Connects Phargus to your Node.js app and leaves a reproducible start and collector recipe, verified against real samples. |
 | | `phargus-diagnose` | Investigates slow requests, event-loop stalls, GC pressure and stream backpressure, and ranks hypotheses with a next experiment. |
 | | `phargus-verify` | Compares before and after measurements under matching conditions and decides whether a fix helped, regressed, or is inconclusive. |
@@ -223,8 +225,9 @@ scripts, so a single copied skill works without this repository.
 - None of them applies, removes or asks to apply the pharn-gate accept label:
   done with your token it would record you as signing off. Your reviewers
   apply it themselves.
-- Never run `npx pharn-gate` or `npx pharn-ci` (each downloads the CLI, which
-  is on npm as `pharn-gate` from 0.14.0 and as `pharn-ci` 0.13.0), never
+- Never run `npx pharn-guard`, `npx pharn-gate` or `npx pharn-ci` (each
+  downloads the CLI, which is on npm as `pharn-guard` from 0.15.0, as
+  `pharn-gate` 0.14.0 and as `pharn-ci` 0.13.0), never
   download or install anything without asking, never post to the PR, and
   never commit or push.
 
@@ -252,7 +255,7 @@ reviewed eval run is recorded yet for the current `phargus` content; see its
 
 | Plugin | Agents | Operates |
 | ------ | ------ | -------- |
-| `pharn-gate` | Claude Code. Codex CLI 0.170.0: explain, cover and policy verified, install and fix not; see the [verification record](plugins/pharn-gate/VERIFICATION.md). | pharn-gate 0.14.x and pharn-ci 0.1.x (Report v1) to 0.13.x (Report v2: test integrity, org policy, agent-config secrets, prompt-injection and dependency checks, fix hints, a private registry allow-list): the Action `pharn-dev/pharn-gate` (`pharn-dev/pharn-ci` before 0.14.0) and the `pharn-gate check` CLI (`pharn-ci check` before). The `pharn-gate-install`, `pharn-gate-cover`, `pharn-gate-policy` and `pharn-gate-fix` helpers need Node 22 or later; `pharn-gate-install` writes workflows for pharn-gate 0.14.0 (`node24` Actions runners), pinned to the commit of tag v0.14.0. |
+| `pharn-gate` | Claude Code. Codex CLI 0.170.0: explain, cover and policy verified, install and fix not; see the [verification record](plugins/pharn-gate/VERIFICATION.md). | pharn-guard 0.15.x, pharn-gate 0.14.x and pharn-ci 0.1.x (Report v1) to 0.13.x (Report v2: test integrity, org policy, agent-config secrets, prompt-injection and dependency checks, fix hints, a private registry allow-list): the Action `pharn-dev/pharn-guard` (`pharn-dev/pharn-gate` in 0.14.x, `pharn-dev/pharn-ci` before 0.14.0) and the `pharn-guard check` CLI (`pharn-gate check` and `pharn-ci check` before). The `pharn-gate-install`, `pharn-gate-cover`, `pharn-gate-policy` and `pharn-gate-fix` helpers need Node 22 or later; `pharn-gate-install` writes workflows for pharn-guard 0.15.0 (`node24` Actions runners) as `pharn-dev/pharn-guard`, pinned to the commit of tag v0.15.0. |
 | `phargus` | Codex and Claude Code. No reviewed eval run recorded for 0.2.0 or 0.2.1; see the [verification record](src/phargus/VERIFICATION.md). | `@pharn-dev/phargus` 0.4.x from npm (tested: 0.4.0, tag v0.4.0), pinned in [compatibility.json](src/phargus/compatibility.json). Node 22.18.0 or later. |
 
 **Plugin versions and tool versions move separately.** The badges above show
@@ -312,7 +315,7 @@ npm ci
 npm run check
 
 # check the pharn-gate eval fixtures against built pharn-gate checkouts, one per pinned version
-node plugins/pharn-gate/evals/fixtures/regen.mjs --check --pharn-gate 0.1.0=../pharn-gate-0.1.0 --pharn-gate 0.2.0=../pharn-gate-0.2.0 --pharn-gate 0.4.0=../pharn-gate-0.4.0 --pharn-gate 0.9.0=../pharn-gate-0.9.0 --pharn-gate 0.13.0=../pharn-gate-0.13.0 --pharn-gate 0.14.0=../pharn-gate-0.14.0
+node plugins/pharn-gate/evals/fixtures/regen.mjs --check --pharn-gate 0.1.0=../pharn-gate-0.1.0 --pharn-gate 0.2.0=../pharn-gate-0.2.0 --pharn-gate 0.4.0=../pharn-gate-0.4.0 --pharn-gate 0.9.0=../pharn-gate-0.9.0 --pharn-gate 0.13.0=../pharn-gate-0.13.0 --pharn-gate 0.14.0=../pharn-gate-0.14.0 --pharn-gate 0.15.0=../pharn-gate-0.15.0
 
 # run the pharn-gate evals (needs model credentials)
 claude plugin eval plugins/pharn-gate --scaffold --allow-tools Bash Edit Write --trust-plugin --no-publish

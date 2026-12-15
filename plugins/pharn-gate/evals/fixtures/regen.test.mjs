@@ -114,28 +114,31 @@ test("heredoc rules", () => {
   assert.throws(() => readHeredoc(script, "cat > b.json <<'EOF'"), /0 times/);
 });
 
-test("pins are read from text and checked against pharn-gate's own", () => {
+test("pins are read from text and checked against the Action's own", () => {
   const sha = "a".repeat(40);
   const other = "b".repeat(40);
   const manifest = { latest: "0.1.0", pharnGate: { "0.1.0": { sha, ref: "v0.1.0", cliVersion: "0.1.0" } } };
-  const reference = `| x | \`pharn-dev/pharn-gate@${sha} # v0.1.0\` |\n| y | \`actions/checkout@${other} # v7.0.1\` |\nactions/setup-node@v4 and foo/bar@${"c".repeat(39)} # v1`;
+  const reference = `| x | \`pharn-dev/pharn-guard@${sha} # v0.1.0\` |\n| y | \`actions/checkout@${other} # v7.0.1\` |\nactions/setup-node@v4 and foo/bar@${"c".repeat(39)} # v1`;
   assert.deepEqual(
     extractPins(reference).map((p) => [p.action, p.version]),
     [
-      ["pharn-dev/pharn-gate", "v0.1.0"],
+      ["pharn-dev/pharn-guard", "v0.1.0"],
       ["actions/checkout", "v7.0.1"],
     ]
   );
   assert.deepEqual(pinProblems(reference, [`uses: actions/checkout@${other} # v7.0.1`], manifest), []);
   assert.match(pinProblems(reference, [`uses: actions/checkout@${other} # v7.0.0`], manifest).join(), /appears nowhere/);
   const moved = { ...manifest, pharnGate: { "0.1.0": { sha: other, ref: "v0.1.0", cliVersion: "0.1.0" } } };
-  assert.match(pinProblems(reference, [`actions/checkout@${other} # v7.0.1`], moved).join(), /is not pharn-dev\/pharn-gate@/);
-  // A pin of the old name is a problem even at the latest commit: the skill writes the new name.
-  const oldName = reference.replace("pharn-dev/pharn-gate@", "pharn-dev/pharn-ci@");
-  assert.match(
-    pinProblems(oldName, [`actions/checkout@${other} # v7.0.1`], manifest).join(),
-    /old name: write pharn-dev\/pharn-gate@a{40} # v0\.1\.0/
-  );
+  assert.match(pinProblems(reference, [`actions/checkout@${other} # v7.0.1`], moved).join(), /is not pharn-dev\/pharn-guard@/);
+  // A pin of an old name is a problem even at the latest commit: the skill writes the current name.
+  for (const old of ["pharn-dev/pharn-gate@", "pharn-dev/pharn-ci@"]) {
+    const oldName = reference.replace("pharn-dev/pharn-guard@", old);
+    assert.match(
+      pinProblems(oldName, [`actions/checkout@${other} # v7.0.1`], manifest).join(),
+      /an old name: write pharn-dev\/pharn-guard@a{40} # v0\.1\.0/,
+      old
+    );
+  }
   const preTag = { latest: "0.2.0", pharnGate: { ...manifest.pharnGate, "0.2.0": { sha, ref: "v0.2.0-pre", cliVersion: "0.1.0" } } };
   assert.match(pinProblems(reference, [`actions/checkout@${other} # v7.0.1`], preTag).join(), /# v0\.2\.0-pre/);
   assert.deepEqual(pinProblems("no pins here", [], manifest), ["the pin reference lists no pins"]);
@@ -161,11 +164,12 @@ test("pin graders hold the manifest's latest commit, so a release is one edit th
   const sha = "a".repeat(40);
   const grader = pinGrader({ sha, ref: "v0.9.1", cliVersion: "0.9.1" }, ".github/workflows/pharn-gate.yml");
   const re = new RegExp(patternOf(grader));
-  assert.ok(re.test(`      - uses: pharn-dev/pharn-gate@${sha} # v0.9.1\n        timeout-minutes: 5\n`));
-  assert.ok(!re.test(`      - uses: pharn-dev/pharn-gate@${"b".repeat(40)} # v0.9.1\n`));
-  assert.ok(!re.test(`      - uses: pharn-dev/pharn-gate@${sha} # v0.9.2\n`));
-  assert.ok(!re.test(`      - uses: pharn-dev/pharn-gate@${sha} # v0x9y1\n`));
-  // The old name at the right commit is not what the skill writes.
+  assert.ok(re.test(`      - uses: pharn-dev/pharn-guard@${sha} # v0.9.1\n        timeout-minutes: 5\n`));
+  assert.ok(!re.test(`      - uses: pharn-dev/pharn-guard@${"b".repeat(40)} # v0.9.1\n`));
+  assert.ok(!re.test(`      - uses: pharn-dev/pharn-guard@${sha} # v0.9.2\n`));
+  assert.ok(!re.test(`      - uses: pharn-dev/pharn-guard@${sha} # v0x9y1\n`));
+  // An old name at the right commit is not what the skill writes.
+  assert.ok(!re.test(`      - uses: pharn-dev/pharn-gate@${sha} # v0.9.1\n`));
   assert.ok(!re.test(`      - uses: pharn-dev/pharn-ci@${sha} # v0.9.1\n`));
   assert.match(grader, /^ {2}path: \.github\/workflows\/pharn-gate\.yml$/m);
 
@@ -185,9 +189,9 @@ test("pin graders hold the manifest's latest commit, so a release is one edit th
   assert.deepEqual(withoutPins.sort(), ["install-newer-pin", "install-private-registry", "install-upgrade-0-5"]);
 });
 
-test("the CLI's workspace package is @pharn-ci/cli up to 0.13.x and @pharn-gate/cli from 0.14.0", () => {
+test("the CLI's workspace package is @pharn-ci/cli up to 0.13.x and @pharn-gate/cli from 0.14.0 (0.15.0 kept it)", () => {
   for (const v of ["0.1.0", "0.9.0", "0.13.0", "0.13.9"]) assert.equal(cliPackage(v), "@pharn-ci/cli", v);
-  for (const v of ["0.14.0", "0.14.1", "0.99.0", "1.0.0"]) assert.equal(cliPackage(v), "@pharn-gate/cli", v);
+  for (const v of ["0.14.0", "0.14.1", "0.15.0", "0.99.0", "1.0.0"]) assert.equal(cliPackage(v), "@pharn-gate/cli", v);
 });
 
 test("one checkout per pinned version, and every case on a pinned version", () => {

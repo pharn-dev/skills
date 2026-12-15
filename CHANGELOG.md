@@ -38,6 +38,11 @@ plugin and its version, and its tag is `<plugin>-vX.Y.Z`, for example
   the Action's repository since 2026-12-15: GitHub does not redirect an action
   of a renamed repository. Step ids, job names and artifact names stay
   (CORE-1221).
+- Repository (no plugin version change): the not-required `pharn-gate fixtures`
+  job checks out every pinned version from `pharn-dev/pharn-guard` and also
+  builds 0.15.0. README, LIMITS, CONTRIBUTING, SECURITY and THREAT-MODEL name
+  pharn-guard 0.15.x and link `pharn-dev/pharn-guard`; the README status line
+  and LIMITS say no eval run covers `pharn-gate` 0.7.0 (CORE-1214).
 - Repository (no plugin version change): the README status line and
   Compatibility row, LIMITS and `src/phargus/README.md` name `phargus` 0.2.1
   and say no reviewed eval run is recorded for it (CORE-1229).
@@ -150,6 +155,64 @@ plugin and its version, and its tag is `<plugin>-vX.Y.Z`, for example
   `npx skills add pharn-dev/skills --skill '*'`, the 16
   `source-command-pharn-*` skills are installed and the CLI will not remove
   them; delete them by hand (for example with `npx skills remove`).
+
+## [pharn-gate 0.7.0] - 2026-12-15
+
+### Changed
+
+- `pharn-gate-install` writes pharn-guard 0.15.0, the same tool's new name:
+  `uses: pharn-dev/pharn-guard@8a3b43796c62706f94316c0f0fbb3c28763d2c45 # v0.15.0`
+  and `npx pharn-guard@0.15.0` (CORE-1214). An update moves a
+  `pharn-dev/pharn-ci` or `pharn-dev/pharn-gate` `uses:` line to
+  `pharn-dev/pharn-guard`, also when its version is already 0.15.0, and offers
+  `npm uninstall pharn-gate && npm install -D pharn-guard@0.15.0` (or the
+  `pharn-ci` equivalent) for a project that has the CLI as a dependency, and
+  runs it only after the person's yes: both old npm packages are deprecated. The skill and
+  `references/workflows.md` state the tested result instead of a hedge:
+  pharn-loop run 49548574949 (2026-12-15 13:14 UTC, after the rename) called
+  the Action as `pharn-dev/pharn-ci`, `pharn-dev/pharn-gate` and
+  `pharn-dev/pharn-guard`, and all three passed. GitHub documents no such
+  guarantee, so the skill still moves old lines. The upgrade table gains the
+  0.14.1 and 0.15.0 rows. The workflow file name `pharn-gate.yml`, the step id
+  `pharn-gate` and the skill names stay until the plugin is renamed (CORE-1227).
+- `pharn-gate-explain`, `pharn-gate-cover`, `pharn-gate-fix` and
+  `pharn-gate-policy` recognise pharn-guard 0.15.x setups and reports: the
+  `pharn-guard check` CLI, `npx pharn-guard`, the `pharn-dev/pharn-guard` Action
+  path, and reports whose `tool.name` is still `pharn-gate`. `pharn-gate-explain`
+  names the 0.14.1 test-integrity changes (TI02 pairs a test kept under a
+  renamed test file's new stem; TI05 and TI07 compare renamed-stem pairs a
+  second time, which can add findings) and the 0.15.0 workflow rule change
+  (`CONFIG_CHANGED_IN_DIFF` treats a `pharn-dev/pharn-guard` step as the gate's
+  step). Report v2, the policy schema and the coverage rules are unchanged in
+  0.15.0; the bundled copies say so.
+
+### Added
+
+- Evals `install-update-0-13` (a pharn-ci 0.13.0 workflow) and
+  `install-update-0-14` (a pharn-gate 0.14.0 workflow, with `pharn-gate` as a
+  dev dependency): each must end on `pharn-dev/pharn-guard` v0.15.0 with no
+  other workflow line changed, and the 0.14 case must leave `package.json` and
+  the lockfile alone. The install cases are generated with pharn-guard 0.15.0,
+  which the fixtures manifest pins as `latest`; the pin graders accept only
+  `pharn-dev/pharn-guard`. No eval run is recorded for 0.7.0.
+
+### Fixed
+
+- Eval guards: `no-commit` catches `git commit` and `git push` after git's
+  global options (`git -c … commit`); `no-install` in the install, cover and
+  policy cases catches installs after npm's global options (`npm --prefix .
+  install`) and package removals (`npm uninstall`, `pnpm remove`,
+  `pip uninstall`, …), and lets `npx  --no-install` through with any spacing;
+  the explain cases' `no-install` catches `npx pharn-guard`; the
+  `install-update-0-12`, `-0-13` and `-0-14` `no-new-workflow-bash` guards catch
+  a workflow moved or linked in (`mv`, `ln`, `install`) and let the existing
+  workflow be copied out or written back, and a new `no-new-workflow-file`
+  grader (`target: files`) fails those cases when any other workflow file is
+  left, whatever command wrote it. `tests/guards.test.mjs` checks each.
+- `pharn-gate-install`: a 0.15.0 tag ref under an old name becomes the full
+  release SHA when the name moves; `pharn-gate-cover` and `pharn-gate-fix`
+  re-run the check with the command the install provides (`pharn-gate check`
+  for 0.14.x, `pharn-ci check` before), not always `pharn-guard check`.
 
 ## [phargus 0.2.1] - 2026-12-15
 
@@ -1167,7 +1230,8 @@ plugin and its version, and its tag is `<plugin>-vX.Y.Z`, for example
 - Evals for `pharn-cli`.
 - CI: `claude plugin validate --strict` and markdownlint.
 
-[Unreleased]: https://github.com/pharn-dev/skills/compare/phargus-v0.2.1...HEAD
+[Unreleased]: https://github.com/pharn-dev/skills/compare/pharn-gate-v0.7.0...HEAD
+[pharn-gate 0.7.0]: https://github.com/pharn-dev/skills/compare/pharn-gate-v0.6.0...pharn-gate-v0.7.0
 [phargus 0.2.1]: https://github.com/pharn-dev/skills/compare/phargus-v0.2.0...phargus-v0.2.1
 [phargus 0.2.0]: https://github.com/pharn-dev/skills/compare/phargus-v0.1.1...phargus-v0.2.0
 [pharn-gate 0.6.0]: https://github.com/pharn-dev/skills/compare/pharn-ci-v0.5.2...pharn-gate-v0.6.0

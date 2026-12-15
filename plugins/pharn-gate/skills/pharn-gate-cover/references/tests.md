@@ -2,8 +2,8 @@
 
 ## Run coverage the way CI does
 
-Use the command from the workflow step that runs before `pharn-dev/pharn-gate`
-(`pharn-dev/pharn-ci` before 0.14.0), with the same working directory, so the
+Use the command from the workflow step that runs before `pharn-dev/pharn-guard`
+(`pharn-dev/pharn-gate` or `pharn-dev/pharn-ci` in an older setup), with the same working directory, so the
 local report has the same paths and format as CI's. Typical forms (pharn-gate
 reads lcov and Cobertura XML):
 

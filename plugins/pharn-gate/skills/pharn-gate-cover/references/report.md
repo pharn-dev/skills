@@ -1,13 +1,15 @@
-# Getting and reading a pharn-gate report (pharn-ci 0.1.x Report v1, pharn-ci 0.2.x to 0.13.x and pharn-gate 0.14.x Report v2)
+# Getting and reading a pharn-gate report (pharn-ci 0.1.x Report v1, pharn-ci 0.2.x to 0.13.x, pharn-gate 0.14.x and pharn-guard 0.15.x Report v2)
 
-pharn-gate is pharn-ci renamed in 0.14.0: the same check, codes, settings and
-report. Source: pharn-ci 0.1.0 (`schema/report.v1.json`), pharn-ci 0.2.0 at commit
+pharn-gate is pharn-ci renamed in 0.14.0, and from 0.15.0 its repository is
+`pharn-dev/pharn-guard` and its CLI is on npm as `pharn-guard`: the same check,
+codes, settings and report. Source: pharn-ci 0.1.0 (`schema/report.v1.json`), pharn-ci 0.2.0 at commit
 `0873ce23f3595a3497325635b7bf3ee93ea77687` (`schema/report.v2.json`), v0.3.0
 at `ad3b75f9f2b9863806055897e99430b06db7fd1c`, v0.4.0 at
 `a9314e9fda1ae220e42fa0d7e6ff5c0a04e1d756`, v0.12.0 at
 `a370515e32f8040771ccf4b6f737d3d25f62749f`, v0.13.0 at
-`ac9a52e8f238c7756fe7dcde6b32034bf6452504` and pharn-gate v0.14.0 at
-`8a54419776665de3ce43e6266586c069a7e80fe6` (`action.yml`, README, `docs/`, CHANGELOG,
+`ac9a52e8f238c7756fe7dcde6b32034bf6452504`, pharn-gate v0.14.0 at
+`8a54419776665de3ce43e6266586c069a7e80fe6` and pharn-guard v0.15.0 at
+`8a3b43796c62706f94316c0f0fbb3c28763d2c45` (`action.yml`, README, `docs/`, CHANGELOG,
 `docs/LIMITS.md`, `packages/core/src/report.ts`, `render/markdown.ts` and
 `fix/`). This file is shared by the `pharn-gate-explain` and `pharn-gate-cover`
 skills; keep the copies identical.
@@ -17,8 +19,8 @@ skills; keep the copies identical.
 Switch on `schemaVersion`, never on `tool.version`:
 
 - `"1"`, a **string**: Report v1, written by pharn-ci 0.1.x.
-- `2`, a **number**: Report v2, written by pharn-ci 0.2.x to 0.13.x and
-  pharn-gate 0.14.x. It is v1
+- `2`, a **number**: Report v2, written by pharn-ci 0.2.x to 0.13.x,
+  pharn-gate 0.14.x and pharn-guard 0.15.x. It is v1
   plus a `testIntegrity` block on every report and, from the Action, a `meta`
   block. Every v1 field keeps its name, type and meaning, and no v1 code
   changed. A v2 report does not validate against `report.v1.json`. Within v2
@@ -31,10 +33,12 @@ Switch on `schemaVersion`, never on `tool.version`:
   no longer emits `TI15` or `SETUP_STALE_SI04` (both stay valid in the schema).
   0.13.0 adds the optional top-level `changes` (the files of the diff with the
   positions of their added lines and hunks) and `flaky.unquarantined`. 0.14.0
-  adds no field: `tool.name` becomes `"pharn-gate"`.
+  adds no field: `tool.name` becomes `"pharn-gate"`. 0.14.1 and 0.15.0 add no
+  field, and 0.15.0 keeps `tool.name` `"pharn-gate"`.
 
-`tool.name` is `"pharn-ci"` up to 0.13.x and `"pharn-gate"` from 0.14.0; read
-both the same way. `tool.version` says the release (`0.14.0` for the current tag), but the
+`tool.name` is `"pharn-ci"` up to 0.13.x and `"pharn-gate"` from 0.14.0
+(pharn-guard 0.15.x too); read both the same way. `tool.version` says the
+release (`0.15.0` for the current tag), but the
 `schemaVersion` is what a tool should switch on. Any other `schemaVersion`:
 say this skill does not know it, and read only the fields named here.
 
@@ -48,15 +52,18 @@ Use the first source that works. JSON beats the comment: the comment is a
 rendering that drops detail.
 
 1. **A file or paste the person gives you**: a `report.json`, or the stdout
-   of `pharn-gate check --format json` (`pharn-ci check` before 0.14.0).
-2. **A local CLI.** `pharn-gate --version` (or `pharn-ci --version`) on
-   `PATH`, or a checkout the person names, run as
+   of `pharn-guard check --format json` (`pharn-gate check` in 0.14.x,
+   `pharn-ci check` before; the old commands run the same CLI until 1.0).
+2. **A local CLI.** `pharn-guard --version` (or `pharn-gate --version`, or
+   `pharn-ci --version`) on `PATH`, or a checkout the person names, run as
    `node <checkout>/packages/cli/dist/index.js`.
-   - The CLI is on npm as `pharn-gate` from 0.14.0; its package also installs
-     a `pharn-ci` command that runs the same CLI until 1.0. 0.13.0 is on npm
-     as `pharn-ci`, the last release under that name; 0.1.x to 0.12.x are not
-     on npm. `npx pharn-gate` downloads and runs it: ask the person first, and
-     name the version the workflow pins (`npx pharn-gate@0.14.0 check`, or
+   - The CLI is on npm as `pharn-guard` from 0.15.0; its package also installs
+     `pharn-gate` and `pharn-ci` commands that run the same CLI until 1.0.
+     0.14.0 is on npm as `pharn-gate` and 0.13.0 as `pharn-ci`, the last
+     release under each name (both deprecated); 0.14.1 and 0.1.x to 0.12.x are
+     not on npm. `npx pharn-guard` downloads and runs it: ask the person first,
+     and name the version the workflow pins (`npx pharn-guard@0.15.0 check`,
+     `npx pharn-gate@0.14.0 check` for a 0.14.0 pin, or
      `npx pharn-ci@0.13.0 check` for a 0.13.0 pin), since another release can
      give another result. Never clone, build or install it without asking the
      person first.
@@ -200,7 +207,7 @@ rendering that drops detail.
 ## Report v1 fields
 
 These are in every v1 and v2 report. `tool.name` is `"pharn-ci"` up to
-0.13.x and `"pharn-gate"` from 0.14.0. Within a
+0.13.x and `"pharn-gate"` from 0.14.0 (0.15.0 keeps it). Within a
 schema version fields are only added, and new message codes, setup kinds and
 tool names may appear: tolerate keys and values you do not know.
 

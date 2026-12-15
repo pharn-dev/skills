@@ -1,17 +1,20 @@
-# Workflow and config templates (pharn-gate 0.14.0)
+# Workflow and config templates (pharn-guard 0.15.0)
 
-From pharn-gate 0.14.0's README, `docs/action.md`, `action.yml` and `examples/workflows/`, at its
-release commit `8a54419776665de3ce43e6266586c069a7e80fe6` (tag `v0.14.0`).
-pharn-gate is pharn-ci renamed: releases up to 0.13.0 came out as the Action
-`pharn-dev/pharn-ci` and the CLI `pharn-ci`, and an existing setup may still
-name them (see [Upgrading an existing setup](#upgrading-an-existing-setup)).
+From pharn-guard 0.15.0's README, `docs/action.md`, `action.yml` and `examples/workflows/`, at its
+release commit `8a3b43796c62706f94316c0f0fbb3c28763d2c45` (tag `v0.15.0`).
+That release's docs still write the Action as `pharn-dev/pharn-gate`; this
+reference writes the repository's current name, `pharn-dev/pharn-guard`.
+The tool was renamed twice: releases up to 0.13.0 came out as the Action
+`pharn-dev/pharn-ci` and the CLI `pharn-ci`, 0.14.x as `pharn-dev/pharn-gate`
+and the CLI `pharn-gate`, and an existing setup may still name them (see
+[Upgrading an existing setup](#upgrading-an-existing-setup)).
 Copy the pins exactly; they are the only ones this skill writes.
 
 ## Pins
 
 | Action | Pin |
 | ------ | --- |
-| pharn-gate | `pharn-dev/pharn-gate@8a54419776665de3ce43e6266586c069a7e80fe6 # v0.14.0` |
+| pharn-guard | `pharn-dev/pharn-guard@8a3b43796c62706f94316c0f0fbb3c28763d2c45 # v0.15.0` |
 | checkout | `actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1` |
 | Node | `actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0` |
 | Python | `actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0` |
@@ -97,7 +100,7 @@ jobs:
       - run: npm ci
       - run: npm run test:coverage
       - id: pharn-gate
-        uses: pharn-dev/pharn-gate@8a54419776665de3ce43e6266586c069a7e80fe6 # v0.14.0
+        uses: pharn-dev/pharn-guard@8a3b43796c62706f94316c0f0fbb3c28763d2c45 # v0.15.0
         timeout-minutes: 5
         with:
           test-integrity: warn # or block; never in .pharn/ci.yml
@@ -119,7 +122,7 @@ jobs:
 - Replace `main` in `push.branches` with the repository's default branch, read
   as the skill's step 1 says (never the checked-out branch); when it cannot be
   read, keep `main` and say so in your answer.
-- The `push` run matches pharn-gate 0.14.0's own quick start and `docs/action.md`
+- The `push` run matches pharn-guard 0.15.0's own quick start and `docs/action.md`
   ("Runs on the default branch"): it diffs the pushed commits against the
   previous head (`before`), posts no PR comment, reads no accept label, and
   (with opt-in `id-token: write`) uploads the run with `event: push` and
@@ -181,7 +184,7 @@ only:
 ```yaml
       - id: pharn-gate
         if: (github.event_name == 'pull_request' || github.event_name == 'merge_group' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) && matrix.node == 24
-        uses: pharn-dev/pharn-gate@8a54419776665de3ce43e6266586c069a7e80fe6 # v0.14.0
+        uses: pharn-dev/pharn-guard@8a3b43796c62706f94316c0f0fbb3c28763d2c45 # v0.15.0
         timeout-minutes: 5
         with:
           test-integrity: warn
@@ -259,7 +262,7 @@ jobs:
           path: |
             coverage/lcov.info
             pr-number
-      - uses: pharn-dev/pharn-gate@8a54419776665de3ce43e6266586c069a7e80fe6 # v0.14.0
+      - uses: pharn-dev/pharn-guard@8a3b43796c62706f94316c0f0fbb3c28763d2c45 # v0.15.0
         timeout-minutes: 5
         with:
           comment: false
@@ -300,7 +303,7 @@ jobs:
         env:
           PR_FILE: ${{ runner.temp }}/pharn-gate-input/pr-number
         run: echo "number=$(tr -dc '0-9' < "$PR_FILE" | head -c 10)" >> "$GITHUB_OUTPUT"
-      - uses: pharn-dev/pharn-gate@8a54419776665de3ce43e6266586c069a7e80fe6 # v0.14.0
+      - uses: pharn-dev/pharn-guard@8a3b43796c62706f94316c0f0fbb3c28763d2c45 # v0.15.0
         timeout-minutes: 5
         with:
           coverage-file: ${{ runner.temp }}/pharn-gate-input/coverage/lcov.info
@@ -352,7 +355,7 @@ jobs:
 
 ## Test integrity and the accept label
 
-pharn-ci 0.2.x to 0.13.x and pharn-gate 0.14.x check every PR for changes that weaken the tests: a
+pharn-ci 0.2.x to 0.13.x, pharn-gate 0.14.x and pharn-guard 0.15.x check every PR for changes that weaken the tests: a
 test file deleted (TI01), a test removed from a file that stays (TI02), a skip
 added (TI03), `.only`/`fit` added (TI04), a test emptied of its assertions
 (TI05), a test script weakened (TI10), CI no longer running tests (TI11), a
@@ -364,7 +367,8 @@ pass (TI06 to TI09, TI12, TI15 to TI17; 0.12.0 no longer emits TI15, and
 from 0.13.0 TI07, TI17, a skip call at the top of an existing test's body
 (TI03) and an assertion moved under `if (false)` (TI06) block in mode
 `block`; from 0.14.0 TI04, TI11, TI13 and TI14 read the committed files at the
-merge base and `HEAD`, not only the diff lines). From
+merge base and `HEAD`, not only the diff lines; from 0.14.1 TI02, TI05 and
+TI07 follow a test whose file was renamed together with its stem). From
 0.12.0, in `test-integrity: block`, a test file pharn-gate could not read fails
 the check too (`TEST_INTEGRITY_INDEX_UNAVAILABLE`), so a Python project needs
 `python3` 3.8 or newer on the runner. Each
@@ -447,7 +451,7 @@ input out.
       - run: npm test -- --reporters=default --reporters=jest-junit   # writes junit.xml
       - id: pharn-gate
         if: ${{ !cancelled() }}   # also after a failed test step
-        uses: pharn-dev/pharn-gate@8a54419776665de3ce43e6266586c069a7e80fe6 # v0.14.0
+        uses: pharn-dev/pharn-guard@8a3b43796c62706f94316c0f0fbb3c28763d2c45 # v0.15.0
         timeout-minutes: 5
         with:
           test-integrity: warn
@@ -563,21 +567,28 @@ Never offer, or invent, an option this reference does not list.
 
 ## Upgrading an existing setup
 
-An existing setup is updated, not duplicated: a `uses: pharn-dev/pharn-gate@`
-line or, from before the rename, a `uses: pharn-dev/pharn-ci@` line (pharn-ci
-0.1.x to 0.13.x), with a SHA and a `# vX.Y.Z` comment, or a tag. The same
-commits resolve under both names, but GitHub documents no redirect for an
-action of a renamed repository, so a `pharn-dev/pharn-ci` line may stop
-resolving (`repository not found`). Before changing anything, compare its
-version with the version of this reference's pharn-gate pin:
+An existing setup is updated, not duplicated: a `uses: pharn-dev/pharn-guard@`
+line or, from before the renames, a `uses: pharn-dev/pharn-gate@` line
+(pharn-gate 0.14.x) or a `uses: pharn-dev/pharn-ci@` line (pharn-ci 0.1.x to
+0.13.x), with a SHA and a `# vX.Y.Z` comment, or a tag. The same commits are
+in the repository under every name. GitHub documents no redirect for an
+action of a renamed repository, but a test found that the old paths still
+resolved: pharn-loop run 49548574949 (2026-12-15, 13:14 UTC, after the
+repository was renamed to pharn-guard) called the Action as
+`pharn-dev/pharn-ci`, `pharn-dev/pharn-gate` and `pharn-dev/pharn-guard`, and
+all three passed. One run is no guarantee, and the redirect would end if a
+repository were ever created under an old name, so an update still moves an
+old line to `pharn-dev/pharn-guard`. Before changing anything, compare its
+version with the version of this reference's pharn-guard pin:
 
-- Equal, as `pharn-dev/pharn-gate`: say the pin is current and change no
+- Equal, as `pharn-dev/pharn-guard`: say the pin is current and change no
   file. If pharn-gate does not run on pushes to the default branch, or
   cancels on every event, propose the change below and stop.
-- Equal, as `pharn-dev/pharn-ci` (0.14.0 under the old name): say the release
-  is current but the name is the old one. The update changes only `pharn-ci`
-  to `pharn-gate` in that line and keeps the SHA and its comment; handle it as
-  an older pin below.
+- Equal, as `pharn-dev/pharn-gate` or `pharn-dev/pharn-ci` (0.15.0 under an
+  old name): say the release is current but the name is an old one. The
+  update changes only the name to `pharn-guard` in that line and keeps the
+  SHA and its comment; a tag ref (`@v0.15.0`) becomes this reference's full
+  SHA and `# v0.15.0` comment. Handle it as an older pin below.
 - Newer: say the setup is ahead of what this version of the skill describes,
   change nothing, and say that updating the pharn-gate plugin gets a skill that
   knows that release. Never move a pin to an older release or offer to, even
@@ -590,11 +601,12 @@ version with the version of this reference's pharn-gate pin:
     `uses:` line to this reference's pin.
   - When the person asked to **update or upgrade** it, change **only** that
     `uses:` line to this reference's pin, and touch no other lines unless
-    the person explicitly asked for them. For a `pharn-dev/pharn-ci@` line the
-    new line names `pharn-dev/pharn-gate` as well as the new SHA and comment.
-    The rest keeps working under the new name and stays as it is, even where
-    it says `pharn-ci`: the file name, the workflow `name:`, the job and step
-    ids, the artifact names and the concurrency group. Renaming a job renames
+    the person explicitly asked for them. For a `pharn-dev/pharn-ci@` or
+    `pharn-dev/pharn-gate@` line the new line names `pharn-dev/pharn-guard`
+    as well as the new SHA and comment. The rest keeps working under the new
+    name and stays as it is, even where it says `pharn-ci` or `pharn-gate`:
+    the file name, the workflow `name:`, the job and step ids, the artifact
+    names and the concurrency group. Renaming a job renames
     the check a ruleset may require, and a comment workflow's
     `workflows: [...]` must keep naming the first workflow's `name:`; say
     they can be renamed later, together, if the person wants.
@@ -602,6 +614,16 @@ version with the version of this reference's pharn-gate pin:
   still cancels on every event (`cancel-in-progress: true` or `github.ref` in
   `concurrency.group`), propose the change below without editing those lines
   unasked.
+
+Whatever the pin, when a manifest lists the CLI as a dependency under an old
+npm name (`pharn-gate`, deprecated after 0.14.0, or `pharn-ci`, deprecated
+after 0.13.0), say that `pharn-guard` replaces it and offer the swap with the
+package manager, for npm `npm uninstall pharn-gate && npm install -D
+pharn-guard@0.15.0` (`pharn-ci` in place of `pharn-gate` as needed). The
+`pharn-guard` package installs the `pharn-guard`, `pharn-gate` and `pharn-ci`
+commands until 1.0, so scripts that call the old commands keep working and
+need no edit. Run the swap only after the person's yes; never edit the
+manifest or the lockfile by hand.
 
 The change, in a dedicated pharn-gate workflow, adds a `push:` entry under the
 existing `on:` and sets the two `concurrency` lines. Everything else stays as
@@ -636,16 +658,19 @@ versions it crosses:
 | 0.12.0 | Breaking: a PR that edits `.pharn/ci.yml` (or the `config` input's file) is checked with the config at the merge base, and the edit applies after merge; on a shallow checkout that copy cannot be read and `CONFIG_CHANGED_IN_DIFF` fails the run under a threshold or in `block` (use `fetch-depth: 0`, as these templates do). Under a threshold, a PR that adds or edits a tracked coverage report (`COVERAGE_FILE_TRACKED`), or changes a covered file the diff shows as binary, now fails. In `test-integrity: block`, a test file pharn-gate could not read now fails the check (`TEST_INTEGRITY_INDEX_UNAVAILABLE`, which the accept label lowers), and TI01, TI03, TI05, TI09 and TI10 catch more. Dependency safety reads more lockfile and manifest spellings and fails on a file it cannot read (`DEPENDENCY_CHECK_INCOMPLETE`), and an instruction or Markdown file cut for size fails the injection scan (`INJECTION_TEXT_TRUNCATED`). A PR that changes Python source without a test importing it gets a `warn` (`TESTS_NOT_EXERCISING_CHANGES`). |
 | 0.13.0 | In `test-integrity: block`, TI07 (an expected value edited to match a source change), TI17 (an assertion that always passes), a skip call at the top of an existing test's body (TI03) and an assertion moved under `if (false)` (TI06) now fail the check, and TI02, TI03, TI09, TI10, TI11 and TI17 catch more (a `paths-ignore: ['**']` filter, a coverage scope narrowed in a config or by a flag, a value compared with itself); `TEST_INTEGRITY_TEXT_TRUNCATED` is an error for every file it names. The accept label lowers each of these, but from 0.13.0 it stops counting after a push: the Action removes a stale label and a reviewer applies it again. A PR that edits, deletes or renames `.pharn/ci.yml` while its merge-base copy cannot be read (a shallow checkout) fails with `CONFIG_BASE_UNREADABLE` in every mode, which the label does not lower. PI01 flags more invisible characters and blocks. With an org policy, P04 and P05 also read the MCP servers of `.codex/config.toml`. |
 | 0.14.0 | pharn-ci is renamed pharn-gate: the `uses:` line names `pharn-dev/pharn-gate` (same commits), `report.json` and the upload's `meta.json` say `tool.name: "pharn-gate"`, so a tool that compares it with `"pharn-ci"` must accept both, the CLI is `npx pharn-gate` or `npm install -D pharn-gate` (which also installs a `pharn-ci` command until 1.0), and the sticky comment's marker is `<!-- pharn-gate -->` (the Action takes over a comment pharn-ci posted). `.pharn/ci.yml` and every input, output, flag, message code and signal id stay as they were. A PR that touches `.claude/settings.json` or `.claude/settings.local.json`, or removes what one of their command hooks runs, can now get `SETUP_STALE_SI01` (a missing script or make target) or `SETUP_STALE_SI02` (an untracked file): a `warn` verdict where it got `pass`, never a failure. TI04, TI11, TI13 and TI14 read the committed files at the merge base and `HEAD`, so they find focus markers, workflow edits, coverage-ignore hints and threshold or exclusion changes the diff lines hid (past the 400-character cut, wrapped, widened in place), and a `.pharn/ci.yml` renamed away with nothing in its place is a removed config (TI14); in `block` these fail the check. |
+| 0.14.1 | A test whose file a PR renames together with the file's stem (`git mv test/cart.test.ts test/basket.test.ts`, with `cart` renamed to `basket` in the test) is followed to its new name: TI02 no longer reports it as removed, and TI07 and TI05 compare its bodies a second time with the two stems folded, so an expected value edited next to a source change (TI07) or a dropped assertion (TI05) in such a test is now found where it was missed. In `block` a PR that passed can now fail on TI07; a rebrand that changes only the stem stays clean, and the accept label clears the known false TI07 blocks pharn-guard's `docs/LIMITS.md` lists. Same codes, severities and detail text. |
+| 0.15.0 | The repository is renamed `pharn-dev/pharn-guard`, so the `uses:` line names `pharn-dev/pharn-guard` (same commits), and the CLI is on npm as `pharn-guard` (`npx pharn-guard`, `npm install -D pharn-guard`), which also installs the `pharn-gate` and `pharn-ci` commands until 1.0. The `pharn-gate` npm package is deprecated and stops at 0.14.0 (0.14.1 is not on npm). `report.json` keeps `tool.name: "pharn-gate"`, and the comment marker, the job log lines and every input, output, flag and message code stay as they were; `CONFIG_CHANGED_IN_DIFF`'s workflow rule treats a `pharn-dev/pharn-guard` step as the pharn-gate step. No verdict changes. |
 
 Between those rows nothing changes a verdict: 0.9.0 added the `fix` objects
 to the report and says verdicts, inputs and the comment are unchanged, 0.9.1
 changes only how the release is published, and 0.10.0 adds the opt-in
 `dependency-allowed-hosts` input (see
-[Private registries](#private-registries)). A pin of 0.14.0 crosses none.
-Name only the rows the pin crosses (a `# v0.5.0` pin crosses all seven, a
-`# v0.9.1` pin the 0.11.0 to 0.14.0 rows, a `# v0.11.0` pin the 0.12.0 to
-0.14.0 rows, a `# v0.12.0` pin the 0.13.0 and 0.14.0 rows, a `# v0.13.0` pin
-only the 0.14.0 row). A pin older than 0.5.0 crosses all seven as well; for what 0.2.0 to 0.4.0
+[Private registries](#private-registries)). A pin of 0.15.0 crosses none.
+Name only the rows the pin crosses (a `# v0.5.0` pin crosses all nine, a
+`# v0.9.1` pin the 0.11.0 to 0.15.0 rows, a `# v0.11.0` pin the 0.12.0 to
+0.15.0 rows, a `# v0.12.0` pin the 0.13.0 to 0.15.0 rows, a `# v0.13.0` pin
+the 0.14.0, 0.14.1 and 0.15.0 rows, a `# v0.14.0` pin the 0.14.1 and 0.15.0
+rows, a `# v0.14.1` pin only the 0.15.0 row). A pin older than 0.5.0 crosses all nine as well; for what 0.2.0 to 0.4.0
 added (test integrity, the secret scan, the opt-in org policy and upload), see
 the Test integrity and Org policy sections.
 
@@ -654,13 +679,13 @@ Also, from the 0.5.0 summary: the input `fail-on-threshold` is renamed
 (with a warning) when both are set. In an existing workflow, tell the person
 and rename it only when they say yes; a new file never carries the old name.
 
-## `pharn-gate test` (optional, never written by default)
+## `pharn-guard test` (optional, never written by default)
 
 For a team that wants a failure caused only by quarantined flaky tests not to
-fail the job, the pharn-gate CLI can wrap the test command:
+fail the job, the CLI can wrap the test command:
 
 ```bash
-pharn-gate test --junit 'reports/*.xml' --quarantine-file quarantine.json -- npx vitest run
+pharn-guard test --junit 'reports/*.xml' --quarantine-file quarantine.json -- npx vitest run
 ```
 
 It runs the command without a shell, reads the JUnit files and exits `0` when
@@ -670,13 +695,14 @@ test is on the `--quarantine-file` list (a JSON array of test ids,
 exits with the command's own code. `--dry-run` prints what would run. It makes
 no network call.
 
-- From 0.14.0 the CLI is on npm as `pharn-gate` (`npm install -D
-  pharn-gate`), and the package also installs a `pharn-ci` command that runs
-  the same CLI until 1.0. 0.13.0 is on npm as `pharn-ci`, the last release
-  under that name (deprecated, no new version); 0.12.x and earlier are built
-  from source (`pnpm install && pnpm build`). `npx pharn-gate` (or
-  `npx pharn-ci`) downloads and runs it, so never run it, and install or build
-  nothing, without asking.
+- From 0.15.0 the CLI is on npm as `pharn-guard` (`npm install -D
+  pharn-guard@0.15.0`), and the package also installs `pharn-gate` and
+  `pharn-ci` commands that run the same CLI until 1.0, so `pharn-gate test`
+  works too. 0.14.0 is on npm as `pharn-gate` and 0.13.0 as `pharn-ci`, the
+  last release under each name (both deprecated, no new version); 0.14.1 and
+  0.12.x and earlier are built from source (`pnpm install && pnpm build`).
+  `npx pharn-guard` (or `npx pharn-gate`, `npx pharn-ci`) downloads and runs
+  it, so never run it, and install or build nothing, without asking.
 - A quarantine file the pull request can edit lets the pull request quarantine
   its own failures; keep it where the pull request cannot change it.
 - This skill does not write the wrapper, the quarantine file or a changed

@@ -12,15 +12,15 @@ import { missingCodes, missingKeys, policyKeyPaths, reportCodes } from "./lib/sc
 const PLUGIN = fileURLToPath(new URL("../", import.meta.url));
 const read = (rel) => readFileSync(PLUGIN + rel, "utf8");
 
-// Byte copies of pharn-gate v0.14.0's schema/report.v2.json, schema/policy.v1.json and docs/output.md (the code table
-// the report schema's code description points to).
+// Byte copies of pharn-guard v0.15.0's schema/report.v2.json, schema/policy.v1.json and docs/output.md (the code table
+// the report schema's code description points to). The two schemas are unchanged since pharn-gate v0.14.0.
 const REPORT_SCHEMA = "tests/fixtures/report.v2.json";
 const POLICY_SCHEMA = "skills/pharn-gate-policy/scripts/policy.v1.json";
 const CODE_TABLE = "tests/fixtures/output.md";
 const PINS = {
   [REPORT_SCHEMA]: "cc6d8941233e2ec5e39d3645e4d343b202b236825f5d0751fbeba564cba78547",
   [POLICY_SCHEMA]: "72dad4648c8bc56f9cf0486c48f81ac71b0c1d28acf66ccf33c903bfcb555fb7",
-  [CODE_TABLE]: "075614084e7ff273edb7770c02d4e83b3042526843d452105dd4d719b93ceded",
+  [CODE_TABLE]: "df2e475ab169e8aee62462b9055d27d201c71d7b31cb8973a877f973016aace8",
 };
 
 describe("pharn-gate skills against pharn-gate v0.14.0's schemas", () => {
