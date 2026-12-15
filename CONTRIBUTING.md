@@ -116,26 +116,26 @@ claude plugin eval plugins/pharn-gate --scaffold --allow-tools Bash Edit Write -
 Each `pharn-gate` eval case builds a small git repository with a pull request
 branch. Reports, PR comments and CLI output in the scaffolds were generated
 with the real CLI and renderer for that exact tree (pharn-ci up to 0.13.0,
-pharn-gate from 0.14.0), so line numbers and message texts match.
+pharn-gate 0.14.0, pharn-guard from 0.15.0), so line numbers and message texts match.
 `plugins/pharn-gate/evals/fixtures/manifest.json` pins one commit of
-`pharn-dev/pharn-gate` per supported version line (`pharnGate`: 0.1.0 for Report
+`pharn-dev/pharn-guard` per supported version line (`pharnGate`: 0.1.0 for Report
 v1, 0.2.0 for the 0.2.x accept-label cases, 0.4.0 for the policy and 0.4.x
 explain cases, 0.9.0 for the `pharn-gate-fix` cases, which need Report v2's `fix`
-objects, 0.13.0 for `explain-dependency-d05`, 0.14.0 for the install cases and
-`cover-import-pressure`) and names in `latest` the version `pharn-gate-install`
-writes (0.14.0); each case names
+objects, 0.13.0 for `explain-dependency-d05`, 0.14.0 for `cover-import-pressure`,
+0.15.0 for the install cases) and names in `latest` the version
+`pharn-gate-install` writes (0.15.0); each case names
 the version it was generated with. A case's `expect.fixes` lists the fix kind
 and target of every message and finding, so a pharn-gate change to the fix tables
 fails the check. The install cases' pin graders (`pinGraders` in the manifest)
 are generated from `latest`, so a release moves them with the manifest.
 Regenerate them, and the whole-file graders built from the scaffolds' files,
 with
-`node plugins/pharn-gate/evals/fixtures/regen.mjs --write --pharn-gate 0.1.0=<checkout> --pharn-gate 0.2.0=<checkout> --pharn-gate 0.4.0=<checkout> --pharn-gate 0.9.0=<checkout> --pharn-gate 0.13.0=<checkout> --pharn-gate 0.14.0=<checkout>`
+`node plugins/pharn-gate/evals/fixtures/regen.mjs --write --pharn-gate 0.1.0=<checkout> --pharn-gate 0.2.0=<checkout> --pharn-gate 0.4.0=<checkout> --pharn-gate 0.9.0=<checkout> --pharn-gate 0.13.0=<checkout> --pharn-gate 0.14.0=<checkout> --pharn-gate 0.15.0=<checkout>`
 after changing a case's tree or a targeted version; `--check` reports
-drift without writing. Each checkout must be `pharn-dev/pharn-gate` at the commit pinned for
-its version, built with
+drift without writing. Each checkout must be `pharn-dev/pharn-guard` (named pharn-gate and pharn-ci
+before) at the commit pinned for its version, built with
 `pnpm install --frozen-lockfile && pnpm --filter @pharn-gate/cli... build`
-(`@pharn-ci/cli...` up to 0.13.0), and
+(`@pharn-ci/cli...` up to 0.13.0; 0.15.0 keeps `@pharn-gate/cli`), and
 Node must be the pinned version. The Action-only accept-label codes are
 produced by applying the core's own accept-label functions to the case's
 gh fixture (`acceptLabel` in the manifest), as the Action does. The

@@ -1,7 +1,7 @@
 {
   "name": "pharn-gate",
-  "version": "0.6.0",
-  "description": "Skills for pharn-gate (named pharn-ci before 0.14.0), the diff coverage, test integrity and agent setup check for pull requests: add it to a repository, explain a verdict, cover the added lines it reports as untested, draft an org policy, and act on its fix hints, without moving the gate.",
+  "version": "0.7.0",
+  "description": "Skills for pharn-guard (named pharn-gate in 0.14.x and pharn-ci before 0.14.0), the diff coverage, test integrity and agent setup check for pull requests: add it to a repository, explain a verdict, cover the added lines it reports as untested, draft an org policy, and act on its fix hints, without moving the gate.",
   "author": {
     "name": "pharn-dev",
     "url": "https://github.com/pharn-dev"

@@ -1,23 +1,28 @@
-# Message codes (pharn-ci 0.1.x to 0.13.x, pharn-gate 0.14.x)
+# Message codes (pharn-ci 0.1.x to 0.13.x, pharn-gate 0.14.x, pharn-guard 0.15.x)
 
-pharn-gate is pharn-ci renamed in 0.14.0; every code below keeps its name.
+pharn-gate is pharn-ci renamed in 0.14.0, and pharn-guard is pharn-gate renamed
+in 0.15.0; every code below keeps its name.
 Source: pharn-ci 0.1.0, pharn-ci 0.2.0 at commit
 `0873ce23f3595a3497325635b7bf3ee93ea77687`, v0.3.0 at
 `ad3b75f9f2b9863806055897e99430b06db7fd1c`, v0.4.0 at
 `a9314e9fda1ae220e42fa0d7e6ff5c0a04e1d756`, v0.12.0 at
 `a370515e32f8040771ccf4b6f737d3d25f62749f`, v0.13.0 at
-`ac9a52e8f238c7756fe7dcde6b32034bf6452504` and pharn-gate v0.14.0 at
-`8a54419776665de3ce43e6266586c069a7e80fe6`: `packages/core/src/report.ts`, the
+`ac9a52e8f238c7756fe7dcde6b32034bf6452504`, pharn-gate v0.14.0 at
+`8a54419776665de3ce43e6266586c069a7e80fe6` and pharn-guard v0.15.0 at
+`8a3b43796c62706f94316c0f0fbb3c28763d2c45`: `packages/core/src/report.ts`, the
 detectors under `packages/core/src/signals/`, the renderer's hints,
 `packages/core/src/fix/table.ts`, `schema/report.v2.json`, `docs/output.md`,
 `action.yml`, README, CHANGELOG and `docs/LIMITS.md`. The report schema has no
 enum of codes: the `code` field is a string; up to 0.11.0 its description
 lists the known codes with their levels, and from 0.12.0 it points to the code
-table in `docs/output.md`. Every code that table names at v0.14.0 is in this
-file. Notes marked "from 0.12.0", "from 0.13.0" and "from 0.14.0" are gathered in
+table in `docs/output.md`. Every code that table names at v0.15.0 is in this
+file (0.14.1 and 0.15.0 add none). Notes marked "from 0.12.0", "from 0.13.0",
+"from 0.14.0", "from 0.14.1" and "from 0.15.0" are gathered in
 [Behaviour changes in 0.12.0](#behaviour-changes-in-0120),
-[Behaviour changes in 0.13.0](#behaviour-changes-in-0130) and
-[Behaviour changes in 0.14.0](#behaviour-changes-in-0140); for a report whose
+[Behaviour changes in 0.13.0](#behaviour-changes-in-0130),
+[Behaviour changes in 0.14.0](#behaviour-changes-in-0140),
+[Behaviour changes in 0.14.1](#behaviour-changes-in-0141) and
+[Behaviour changes in 0.15.0](#behaviour-changes-in-0150); for a report whose
 `tool.version` is earlier, the "earlier" text applies.
 
 Every 0.1.x code keeps its meaning and level in later releases, and no code is
@@ -37,7 +42,7 @@ agent-PR codes (below), and the org policy codes, which are in
 `TEST_INTEGRITY_TI17`; 0.12.0 `POLICY_KEYS_UNKNOWN` ([policy.md](policy.md))
 and stops emitting `TEST_INTEGRITY_TI15` and `SETUP_STALE_SI04`, which stay
 in the schema; 0.13.0 `CONFIG_BASE_UNREADABLE`,
-`TEST_INTEGRITY_VENDORED_SKIPPED` and `UPLOAD_CHANGES_OMITTED`. 0.5.0, 0.9.0, 0.9.1, 0.10.0 and 0.14.0 add no code. For each
+`TEST_INTEGRITY_VENDORED_SKIPPED` and `UPLOAD_CHANGES_OMITTED`. 0.5.0, 0.9.0, 0.9.1, 0.10.0, 0.14.0, 0.14.1 and 0.15.0 add no code. For each
 code: its level, what causes it, what to look at in the repository, and the
 fix. "Threshold set" means
 `diffCoverage.threshold` (or the workflow's `threshold`, `coverage.threshold`,
@@ -288,6 +293,45 @@ earlier text.
   `.pharn/ci.yml` renamed away with nothing in its place is a removed config
   (TI14). In `test-integrity: block` the new findings fail the check, and the
   accept label lowers them as before.
+
+## Behaviour changes in 0.14.1
+
+pharn-gate 0.14.1 (v0.14.1, released 2026-12-15, on GitHub only, not on npm)
+adds no message code and no report field, and keeps every severity and detail
+text. It changes how three signals read a test whose file the pull request
+renames together with the file's stem (`git mv test/cart.test.ts
+test/basket.test.ts`, with `cart` renamed to `basket` inside the test too):
+
+- **TI02** pairs such a test with its renamed self, so it is no longer
+  reported as removed when only the stem changed.
+- **TI05 and TI07** compare the pair's bodies a second time with the two stems
+  folded, so a dropped assertion (TI05) or an expected value edited next to a
+  source change (TI07) in such a test is now found where it was missed. In
+  `test-integrity: block` a pull request that passed can now fail on TI07.
+  A rebrand whose tests change only by the stem stays clean.
+
+pharn-guard's `docs/LIMITS.md` lists the known false TI07 blocks of this
+reading (for example one word of a multi-word stem, an acronym renamed to a
+word, an irregular plural); the accept label clears them.
+
+## Behaviour changes in 0.15.0
+
+pharn-guard 0.15.0 (v0.15.0, released 2026-12-15) is pharn-gate under a new
+repository and npm name. It adds no message code and no report field.
+
+- **The name:** the repository is `pharn-dev/pharn-guard`, so a workflow may
+  name the Action `pharn-dev/pharn-guard` (the old paths `pharn-dev/pharn-gate`
+  and `pharn-dev/pharn-ci` still resolved in a test on 2026-12-15, but GitHub
+  documents no redirect for actions). The CLI is on npm as `pharn-guard`,
+  whose package also installs the `pharn-gate` and `pharn-ci` commands until
+  1.0; the `pharn-gate` npm package is deprecated and stops at 0.14.0.
+- **Unchanged:** `tool.name` stays `"pharn-gate"`, and so do the job log lines
+  (`pharn-gate:`, `pharn-gate verdict:`), the comment heading and its
+  `<!-- pharn-gate -->` marker, `.pharn/ci.yml`, and every input, output,
+  flag, code and signal id.
+- **`CONFIG_CHANGED_IN_DIFF`:** its workflow rule treats a step that names
+  `pharn-dev/pharn-guard` as the pharn-gate step, as it does for the two old
+  names.
 
 ## Diff coverage
 
@@ -647,6 +691,9 @@ match lies past the bound is reported (the accept label clears it in `block`).
   tests only when its literal rows are at least as many as the tests it
   clears (a table that is a name or a call, or whose skipped rows leave too
   few, clears none), so a Python pull request that passed can now block.
+- From 0.14.1: a test kept under a renamed test file's new stem (the stem
+  replaced by the new one as a whole word in its full name, its body close
+  and every assertion chain kept) is paired with its old self, not reported.
 - Look at: the hunk at `path:line`, and whether the test lives on elsewhere
   (`git grep` for its name or a distinctive line of its body).
 - Fix: restore the test, or say in the PR why it goes (the code it covered was
@@ -715,6 +762,9 @@ listed.
 - **warn** in every mode but `off`: the test calls a function whose name
   suggests an assertion helper, or it lost some assertions with the rest of its
   body unchanged.
+- From 0.14.1: in a test whose file was renamed with its stem, the bodies are
+  also compared with the two stems folded, so a dropped assertion there is
+  found where it was missed.
 - Look at: the test's hunk. A test that only ran the code and asserted nothing
   is the usual honest case to fix; so is an assertion that moved into a helper.
 - Fix: restore the assertions (or point to the helper that makes them). When
@@ -760,6 +810,11 @@ out).
   that sets TI07 to `warn` gives `POLICY_OVERRIDE_IGNORED`), and
   `.pharn/ci.yml` can only tighten the mode, so without an account only
   `test-integrity: warn` lowers it, together with every other block.
+- From 0.14.1: in a test whose file was renamed with its stem, the bodies are
+  also compared with the two stems folded, so an edited expected value there
+  is found where it was missed. Two string or regex values that differ only by
+  which stem they name are read as unchanged. Some renames still give a false
+  block (pharn-guard's `docs/LIMITS.md` lists them); the accept label clears it.
 - Look at: whether the source change was meant to change that behaviour (the
   PR text, an issue) or the new value just matches what the code now returns.
 - Fix: confirm the new expectation from the requirement, not from the code's

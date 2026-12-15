@@ -1,6 +1,6 @@
 ---
 name: pharn-gate-policy
-description: Draft or check a pharn-gate org policy, the JSON that pharn-gate 0.14.x and pharn-ci 0.4.x to 0.13.x (its name before 0.14.0) apply over a repository's settings (0.3.x and earlier read none) - coverage floor, test-integrity severities, agent and MCP rules, protected paths and agent PR size caps (rules P01 to P14). Validates it offline with a bundled checker and says how to turn it on. Use when asked to write, draft, review or validate an org or team policy. Not for explaining a policy finding (pharn-gate-explain) or setup (pharn-gate-install).
+description: Draft or check a pharn-gate org policy, the JSON that pharn-guard 0.15.x, pharn-gate 0.14.x and pharn-ci 0.4.x to 0.13.x (its names before 0.15.0 and 0.14.0) apply over a repository's settings (0.3.x and earlier read none) - coverage floor, test-integrity severities, agent and MCP rules, protected paths and agent PR size caps (rules P01 to P14). Validates it offline with a bundled checker and says how to turn it on. Use when asked to write, draft, review or validate an org or team policy. Not for explaining a policy finding (pharn-gate-explain) or setup (pharn-gate-install).
 compatibility: Node.js >=22 for scripts/check-policy.mjs
 ---
 
@@ -9,10 +9,11 @@ compatibility: Node.js >=22 for scripts/check-policy.mjs
 Writes a pharn-gate org policy with the person and checks it before anything
 runs. A policy sets one gate for every repository of an organization: it
 is applied over the workflow inputs and `.pharn/ci.yml`, so a pull request cannot
-loosen it. pharn-gate is pharn-ci renamed in 0.14.0. pharn-ci 0.4.0 (release commit
+loosen it. pharn-gate is pharn-ci renamed in 0.14.0, and pharn-guard is
+pharn-gate renamed in 0.15.0. pharn-ci 0.4.0 (release commit
 `a9314e9fda1ae220e42fa0d7e6ff5c0a04e1d756`) is the first version that reads
-one; 0.1.x, 0.2.x and 0.3.x ignore it. Written for 0.4.x to 0.14.x, up to
-pharn-gate v0.14.0 (commit `8a54419776665de3ce43e6266586c069a7e80fe6`): 0.6.0 adds rules
+one; 0.1.x, 0.2.x and 0.3.x ignore it. Written for 0.4.x to 0.15.x, up to
+pharn-guard v0.15.0 (commit `8a3b43796c62706f94316c0f0fbb3c28763d2c45`): 0.6.0 adds rules
 P13 and P14, 0.7.0 the `injection` keys, 0.8.0 `dependencies.lookup` and the
 use of `flaky.quarantine` and the other `dependencies` keys, 0.10.0
 `dependencies.allowed_hosts`, 0.11.0 `test_integrity.signals.TI17` and
@@ -24,7 +25,8 @@ key either: P04 and P05 also read the MCP servers of `.codex/config.toml`, and
 in `test-integrity: block` TI07 and TI17 (and two TI03 and TI06 forms) block
 by default, so a `file:` policy that sets them to `warn` is not applied there
 (`POLICY_OVERRIDE_IGNORED`); only an app policy lowers them. 0.14.0 adds no
-key and changes no rule: it renames the tool.
+key and changes no rule: it renames the tool. 0.14.1 and 0.15.0 add no key and
+change no rule either; 0.15.0 renames the repository and the npm package.
 
 - What each key does, the rule it feeds and that rule's default level:
   [references/keys.md](references/keys.md).
@@ -35,8 +37,8 @@ key and changes no rule: it renames the tool.
   core only, no network. Resolve this skill's absolute directory and run it by
   that path: `node <skill-dir>/scripts/check-policy.mjs <policy.json>`. It
   validates against `scripts/policy.v1.json`, a byte copy of pharn-gate 0.14.0's
-  `schema/policy.v1.json` (the same keys as 0.12.0 and 0.13.0; only its
-  title and descriptions name pharn-gate). A document valid there that uses only keys of the
+  `schema/policy.v1.json`, unchanged in pharn-guard 0.15.0 (the same keys as
+  0.12.0 and 0.13.0; only its title and descriptions name pharn-gate). A document valid there that uses only keys of the
   0.4.0 schema is also valid for 0.4.x to 0.10.x; `injection` needs 0.7.x or
   later, `dependencies.lookup` 0.8.x or later, `dependencies.allowed_hosts`
   0.10.x or later, and `test_integrity.signals.TI17` and an Enterprise Managed

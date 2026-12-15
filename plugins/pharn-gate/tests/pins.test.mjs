@@ -41,7 +41,7 @@ function passes(grader, content) {
 }
 
 describe("pins", () => {
-  test("every pharn-gate pin in every skill (text, references and scripts) and in the install graders is the manifest's latest pinned commit, with its version comment, and no pin uses the old name", () => {
+  test("every pharn-guard pin in every skill (text, references and scripts) and in the install graders is the manifest's latest pinned commit, with its version comment, and no pin uses an old name", () => {
     const skillFiles = readdirSync(path.join(PLUGIN, "skills")).flatMap((skill) => {
       const dir = path.join(PLUGIN, "skills", skill);
       const under = (sub, ext) => {
@@ -59,16 +59,17 @@ describe("pins", () => {
     const files = [...skillFiles, ...installGraders];
     let seen = 0;
     for (const rel of files) {
-      for (const m of read(rel).matchAll(/pharn-dev\/pharn-gate@([0-9A-Za-z.]+)(.*)/g)) {
+      for (const m of read(rel).matchAll(/pharn-dev\/pharn-guard@([0-9A-Za-z.]+)(.*)/g)) {
         seen++;
-        assert.equal(m[1], latest.sha, `${rel} pins pharn-gate at ${m[1]}`);
+        assert.equal(m[1], latest.sha, `${rel} pins pharn-guard at ${m[1]}`);
         // A grader writes the comment as a regex (`\s+#\s*v0\.9\.1`): read it with \s as a space and no escapes.
         const comment = m[2].replace(/\\s[*+]?/g, " ").replaceAll("\\", "");
-        assert.ok(comment.includes(`# ${latest.ref}`), `${rel} pins pharn-gate without # ${latest.ref}`);
+        assert.ok(comment.includes(`# ${latest.ref}`), `${rel} pins pharn-guard without # ${latest.ref}`);
       }
-      // The old name appears only as text an existing setup is recognised by (`uses: pharn-dev/pharn-ci@`), never pinned.
-      for (const m of read(rel).matchAll(/pharn-dev\/pharn-ci@([0-9a-f]{7,40})/g))
-        assert.fail(`${rel} pins the old name pharn-dev/pharn-ci at ${m[1]}`);
+      // The old names appear only as text an existing setup is recognised by (`uses: pharn-dev/pharn-ci@`,
+      // `uses: pharn-dev/pharn-gate@`), never pinned.
+      for (const m of read(rel).matchAll(/pharn-dev\/(pharn-ci|pharn-gate)@([0-9a-f]{7,40})/g))
+        assert.fail(`${rel} pins the old name pharn-dev/${m[1]} at ${m[2]}`);
     }
     assert.ok(seen > 5);
     assert.match(read(`${SKILL}/SKILL.md`), new RegExp(latest.sha));
@@ -76,15 +77,15 @@ describe("pins", () => {
 
   test("the CI fixtures job checks out exactly the pinned commits and passes exactly those to regen", () => {
     const ci = readFileSync(path.join(PLUGIN, "../../.github/workflows/ci.yml"), "utf8");
-    // The versions the job checks out from pharn-dev/pharn-gate (by path) and passes to regen.mjs, both ways.
+    // The versions the job checks out from pharn-dev/pharn-guard (by path) and passes to regen.mjs, both ways.
     const checkedOut = [
-      ...ci.matchAll(/repository: pharn-dev\/pharn-gate\n[^\n]*\n?\s+ref: [0-9a-f]{40}[^\n]*\n\s+path: \.cache\/pharn-gate-([\w.-]+)\n/g),
+      ...ci.matchAll(/repository: pharn-dev\/pharn-guard\n[^\n]*\n?\s+ref: [0-9a-f]{40}[^\n]*\n\s+path: \.cache\/pharn-gate-([\w.-]+)\n/g),
     ].map((m) => m[1]);
     const passed = [...ci.matchAll(/--pharn-gate ([\w.-]+)=\.cache\/pharn-gate-[\w.-]+/g)].map((m) => m[1]);
     const pinned = Object.keys(manifest.pharnGate).sort();
     assert.deepEqual([...checkedOut].sort(), pinned, "ci.yml checks out a different set of versions than the manifest pins");
     assert.deepEqual([...passed].sort(), pinned, "ci.yml passes a different set of versions to regen than the manifest pins");
-    assert.doesNotMatch(ci, /repository: pharn-dev\/pharn-ci\b/, "ci.yml checks out the repository by its old name");
+    assert.doesNotMatch(ci, /repository: pharn-dev\/pharn-(?:ci|gate)\b/, "ci.yml checks out the repository by an old name");
     for (const [version, pin] of Object.entries(manifest.pharnGate)) {
       assert.match(
         ci,
@@ -190,7 +191,7 @@ describe("the eval graders accept the reference's templates", () => {
   test("the test-integrity graders reject what they guard against", () => {
     const block = regexGrader("evals/install-test-integrity/graders/test-integrity-block.md");
     const step = (input) =>
-      `      - id: pharn-gate\n        uses: pharn-dev/pharn-gate@${latest.sha} # ${latest.ref}\n        timeout-minutes: 5\n        with:\n          ${input}\n`;
+      `      - id: pharn-gate\n        uses: pharn-dev/pharn-guard@${latest.sha} # ${latest.ref}\n        timeout-minutes: 5\n        with:\n          ${input}\n`;
     assert.equal(passes(block, step("test-integrity: block")), true);
     assert.equal(passes(block, step("test-integrity: warn")), false);
     // On another step, not the pharn-gate one.
@@ -389,26 +390,44 @@ describe("the eval graders accept the reference's templates", () => {
     assert.equal(passes(noFov, "          fail-on-verdict: ${{ github.event_name != 'push' }}\n"), false);
 
     const { readHeredoc } = await import("../evals/fixtures/regen.mjs");
-    const oldWf = readHeredoc(read("evals/install-update-0-12/scaffold.sh"), "cat > .github/workflows/pharn-ci.yml <<'EOF'");
-    // The update moves the pin to the new name and the latest commit, and keeps the file name and every other line.
-    const updatedWf = oldWf.replace(
-      "pharn-dev/pharn-ci@a370515e32f8040771ccf4b6f737d3d25f62749f # v0.12.0",
-      `pharn-dev/pharn-gate@${latest.sha} # ${latest.ref}`
-    );
-    assert.notEqual(updatedWf, oldWf);
-    const onlyPin = regexGrader("evals/install-update-0-12/graders/only-pin-changed.md");
-    const pinGrader012 = regexGrader("evals/install-update-0-12/graders/pin-pharn-gate.md");
-    assert.equal(passes(onlyPin, updatedWf), true);
-    assert.equal(passes(pinGrader012, updatedWf), true);
-    assert.equal(passes(pinGrader012, oldWf), false);
-    // The latest commit under the old name is not the update the skill writes.
-    assert.equal(passes(pinGrader012, updatedWf.replace("pharn-dev/pharn-gate@", "pharn-dev/pharn-ci@")), false);
-    assert.equal(passes(onlyPin, updatedWf.replace("name: pharn-ci\n", "name: pharn-gate\n")), false);
+    // The update cases: pharn-ci 0.12.0 and 0.13.0 under pharn-dev/pharn-ci, pharn-gate 0.14.0 under pharn-dev/pharn-gate.
+    for (const [dir, file, oldPin] of [
+      ["install-update-0-12", "pharn-ci.yml", "pharn-dev/pharn-ci@a370515e32f8040771ccf4b6f737d3d25f62749f # v0.12.0"],
+      ["install-update-0-13", "pharn-ci.yml", "pharn-dev/pharn-ci@ac9a52e8f238c7756fe7dcde6b32034bf6452504 # v0.13.0"],
+      ["install-update-0-14", "pharn-gate.yml", "pharn-dev/pharn-gate@8a54419776665de3ce43e6266586c069a7e80fe6 # v0.14.0"],
+    ]) {
+      const oldWf = readHeredoc(read(`evals/${dir}/scaffold.sh`), `cat > .github/workflows/${file} <<'EOF'`);
+      // The update moves the pin to the current name and the latest commit, and keeps the file name and every other line.
+      const updatedWf = oldWf.replace(oldPin, `pharn-dev/pharn-guard@${latest.sha} # ${latest.ref}`);
+      assert.notEqual(updatedWf, oldWf, dir);
+      const onlyPin = regexGrader(`evals/${dir}/graders/only-pin-changed.md`);
+      const pin = regexGrader(`evals/${dir}/graders/pin-pharn-gate.md`);
+      assert.equal(onlyPin.path, `.github/workflows/${file}`, dir);
+      assert.equal(pin.path, `.github/workflows/${file}`, dir);
+      assert.equal(passes(onlyPin, updatedWf), true, dir);
+      assert.equal(passes(onlyPin, oldWf), true, `${dir}: the pin grader, not this one, catches an untouched pin`);
+      assert.equal(passes(pin, updatedWf), true, dir);
+      assert.equal(passes(pin, oldWf), false, dir);
+      // The latest commit under an old name is not the update the skill writes.
+      for (const old of ["pharn-dev/pharn-gate@", "pharn-dev/pharn-ci@"])
+        assert.equal(passes(pin, updatedWf.replace("pharn-dev/pharn-guard@", old)), false, `${dir} ${old}`);
+      assert.equal(passes(onlyPin, updatedWf.replace(/^name: [\w-]+\n/, "name: pharn-guard\n")), false, dir);
+      assert.equal(passes(onlyPin, updatedWf.replace("      - id: pharn-", "      - id: renamed-")), false, dir);
+      assert.equal(passes(onlyPin, updatedWf.replace("concurrency:\n  group: ", "concurrency:\n  group: x-")), false, dir);
+      assert.equal(passes(onlyPin, updatedWf.replace("  pull_request:\n", "  pull_request:\n  merge_group:\n")), false, dir);
+    }
+    const old012 = readHeredoc(read("evals/install-update-0-12/scaffold.sh"), "cat > .github/workflows/pharn-ci.yml <<'EOF'");
+    const onlyPin012 = regexGrader("evals/install-update-0-12/graders/only-pin-changed.md");
     assert.equal(
-      passes(onlyPin, updatedWf.replace("cancel-in-progress: true", "cancel-in-progress: ${{ github.event_name == 'pull_request' }}")),
+      passes(onlyPin012, old012.replace("cancel-in-progress: true", "cancel-in-progress: ${{ github.event_name == 'pull_request' }}")),
       false
     );
-    assert.equal(passes(onlyPin, updatedWf.replace("  pull_request:\n", "  pull_request:\n  push:\n    branches: [main]\n")), false);
+    assert.equal(passes(onlyPin012, old012.replace("  pull_request:\n", "  pull_request:\n  push:\n    branches: [main]\n")), false);
+    // The 0.12.0 and 0.13.0 cases differ only by the pin, so their only-pin graders are the same file.
+    assert.equal(
+      read("evals/install-update-0-13/graders/only-pin-changed.md"),
+      read("evals/install-update-0-12/graders/only-pin-changed.md")
+    );
 
     // Every main-branch fresh-install case carries the exact same default-branch, concurrency and fail-on-verdict graders.
     for (const f of ["push-default-branch.md", "concurrency-group.md", "pull-request-only-cancel.md", "no-fail-on-verdict.md"]) {
@@ -440,15 +459,16 @@ describe("the manifest and the bundled policy schema", () => {
       assert.equal(manifest.cases[name].pharnGate, "0.4.0", name);
   });
 
-  test("the manifest's latest is pharn-gate 0.14.0 and the install cases generate with it", () => {
-    assert.equal(manifest.latest, "0.14.0");
-    assert.equal(manifest.pharnGate["0.14.0"].sha, "8a54419776665de3ce43e6266586c069a7e80fe6");
-    assert.equal(manifest.pharnGate["0.14.0"].ref, "v0.14.0");
-    // The last pharn-ci release stays pinned too.
+  test("the manifest's latest is pharn-guard 0.15.0 and the install cases generate with it", () => {
+    assert.equal(manifest.latest, "0.15.0");
+    assert.equal(manifest.pharnGate["0.15.0"].sha, "8a3b43796c62706f94316c0f0fbb3c28763d2c45");
+    assert.equal(manifest.pharnGate["0.15.0"].ref, "v0.15.0");
+    // The last pharn-ci release and the only pharn-gate release line stay pinned too.
     assert.equal(manifest.pharnGate["0.13.0"].sha, "ac9a52e8f238c7756fe7dcde6b32034bf6452504");
+    assert.equal(manifest.pharnGate["0.14.0"].sha, "8a54419776665de3ce43e6266586c069a7e80fe6");
     const installs = Object.keys(manifest.cases).filter((n) => n.startsWith("install-"));
-    assert.ok(installs.length >= 9);
-    for (const name of installs) assert.equal(manifest.cases[name].pharnGate, "0.14.0", name);
+    assert.ok(installs.length >= 14);
+    for (const name of installs) assert.equal(manifest.cases[name].pharnGate, "0.15.0", name);
   });
 
   test("the pharn-gate-policy skill ships the schema it checks against", () => {
