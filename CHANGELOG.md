@@ -33,6 +33,9 @@ plugin and its version, and its tag is `<plugin>-vX.Y.Z`, for example
 
 ### Changed
 
+- Repository (no plugin version change): the README status line and
+  Compatibility row, LIMITS and `src/phargus/README.md` name `phargus` 0.2.1
+  and say no reviewed eval run is recorded for it (CORE-1229).
 - Repository (no plugin version change): CI runs
   `pharn-dev/pharn-gate@8a54419776665de3ce43e6266586c069a7e80fe6 # v0.14.0`
   (step `pharn-gate`, report artifact `pharn-gate-report`); the comment
@@ -173,9 +176,6 @@ plugin and its version, and its tag is `<plugin>-vX.Y.Z`, for example
   why (CORE-1196).
 - `phargus`: a summary's `eventLoopMaxNs` and `maxSampleP99Ns` are `null`, not
   missing, when every raw sample was suspended (CORE-1196).
-- Repository (no plugin version change): the README status line and
-  Compatibility row, LIMITS and `src/phargus/README.md` name `phargus` 0.2.1
-  and say no reviewed eval run is recorded for it (CORE-1229).
 
 ## [phargus 0.2.0] - 2026-12-15
 
