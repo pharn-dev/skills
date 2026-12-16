@@ -149,3 +149,58 @@ test("a file that is not valid YAML fails with its line", () => {
   assert.equal(findings.length, 1);
   assert.match(findings[0], /^ci\.yml:5 {2}\S/);
 });
+
+test("a step, steps list or job given by an alias is checked where the alias puts it, at its anchor", () => {
+  const workflow = [
+    "x-step: &step",
+    "  uses: actions/checkout@v4",
+    "x-steps: &steps",
+    "  - uses: actions/setup-node@v4",
+    "x-job: &job",
+    "  uses: org/repo/.github/workflows/build.yml@main",
+    "x-uses: &uses uses",
+    "jobs:",
+    "  build:",
+    "    strategy:",
+    "      matrix:",
+    "        step: [&cache { uses: actions/cache@v4 }]",
+    "    steps:",
+    "      - *step",
+    "      - *cache",
+    "      - *uses : org/key@v1",
+    "      - &upload",
+    "        uses: actions/upload-artifact@v4",
+    "  test:",
+    "    steps: *steps",
+    "  again:",
+    "    steps:",
+    "      - *upload",
+    "  call: *job",
+  ].join("\n");
+  assert.deepEqual(unpinnedActions(workflow, "ci.yml"), [
+    "ci.yml:2  actions/checkout@v4",
+    "ci.yml:12  actions/cache@v4",
+    "ci.yml:16  org/key@v1",
+    "ci.yml:18  actions/upload-artifact@v4",
+    "ci.yml:4  actions/setup-node@v4",
+    "ci.yml:6  org/repo/.github/workflows/build.yml@main",
+  ]);
+});
+
+test("a jobs mapping given by an alias is checked, and a self-referencing anchor does not loop", () => {
+  const workflow = [
+    "x-jobs: &jobs",
+    "  call:",
+    "    uses: org/repo/.github/workflows/build.yml@main",
+    "  build:",
+    "    steps: &steps",
+    "      - *steps",
+    "      - uses: actions/checkout@v4",
+    "  again: *jobs",
+    "jobs: *jobs",
+  ].join("\n");
+  assert.deepEqual(unpinnedActions(workflow, "ci.yml"), [
+    "ci.yml:3  org/repo/.github/workflows/build.yml@main",
+    "ci.yml:7  actions/checkout@v4",
+  ]);
+});

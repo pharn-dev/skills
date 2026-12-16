@@ -6,31 +6,40 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { isAlias, isPair, isScalar, isSeq, LineCounter, parseDocument, visit } from "yaml";
+import { isAlias, isCollection, isPair, isScalar, LineCounter, parseDocument } from "yaml";
 
 const SHA = /^[0-9a-f]{40}$/;
-const keyOf = (node) => (isPair(node) && isScalar(node.key) ? node.key.value : undefined);
 
-// A `uses` counts in a step, a mapping in a `steps` sequence (jobs.<id>.steps, or runs.steps in a composite action),
-// and in a job (jobs.<id>.uses, a reusable workflow); one under `with:` or `env:` is an input or a variable.
+// A `uses` counts in a step, a mapping in a `steps` sequence (jobs.<id>.steps, runs.steps in a composite action, or a
+// top-level `steps`), and in a job (jobs.<id>.uses, a reusable workflow); one under `with:` or `env:` is an input or a
+// variable. Each level is read through YAML aliases, so an anchored step, `steps` list or job counts where its alias puts
+// it, at the line of the `uses` key under its anchor; a finding repeated by an alias is reported once.
 export function unpinnedActions(text, file) {
   const lineCounter = new LineCounter();
   const doc = parseDocument(text, { lineCounter, prettyErrors: false });
   const where = (offset) => `${file}:${lineCounter.linePos(offset).line}`;
   if (doc.errors.length > 0) return doc.errors.map((error) => `${where(error.pos[0])}  ${error.message}`);
+  const resolve = (node) => (isAlias(node) ? node.resolve(doc) : node);
+  const items = (node) => (isCollection(resolve(node)) ? resolve(node).items : []);
+  const pairs = (node, key) => items(node).filter((pair) => isPair(pair) && resolve(pair.key)?.value === key);
   const bad = [];
-  visit(doc, {
-    Pair(_, pair, path) {
-      const step = isSeq(path.at(-2)) && keyOf(path.at(-3)) === "steps";
-      if (keyOf(pair) !== "uses" || !(step || keyOf(path.at(-4)) === "jobs")) return;
-      const value = isAlias(pair.value) ? pair.value.resolve(doc) : pair.value;
+  const checkUses = (node) => {
+    for (const pair of pairs(node, "uses")) {
+      const value = resolve(pair.value);
       const ref = String(isScalar(value) ? value.value : value);
-      if (ref.startsWith("./")) return;
+      if (ref.startsWith("./")) continue;
       const at = ref.lastIndexOf("@");
       if (at === -1 || !SHA.test(ref.slice(at + 1))) bad.push(`${where(pair.key.range[0])}  ${ref}`);
-    },
-  });
-  return bad;
+    }
+  };
+  const checkSteps = (node) => pairs(node, "steps").forEach((pair) => items(pair.value).forEach(checkUses));
+  checkSteps(doc.contents);
+  pairs(doc.contents, "runs").forEach((pair) => checkSteps(pair.value));
+  for (const job of pairs(doc.contents, "jobs").flatMap((pair) => items(pair.value))) {
+    checkUses(job.value);
+    checkSteps(job.value);
+  }
+  return [...new Set(bad)];
 }
 
 function walk(dir) {
