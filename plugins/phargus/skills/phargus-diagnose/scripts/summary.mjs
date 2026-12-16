@@ -6,6 +6,7 @@ import {
   qualityTracker,
   object,
   integer,
+  positiveInteger,
   samplingInterval,
   sampleInterval,
   shorten,
@@ -579,7 +580,7 @@ const CONDITION_RULES = {
     (object(value) &&
       Object.keys(value).length > 0 &&
       Object.values(value).every((member) => text(member) || typeof member === 'number')),
-  windowMs: (value) => integer(value) && value > 0,
+  windowMs: positiveInteger,
 };
 
 /** Declared conditions with an unusable value; an absent key is a missing condition. @param {Summary} summary */
