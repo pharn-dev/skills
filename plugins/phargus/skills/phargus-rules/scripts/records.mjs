@@ -453,8 +453,11 @@ export function classifyLine(line) {
  * @param {string} path @param {Quality} status @param {{maxEvents?: number, allowLogs?: boolean, signal?: AbortSignal}} [options]
  */
 export async function* fileEvents(path, status, options = {}) {
-  const stream = createReadStream(path, { highWaterMark: 64 * 1024 });
   const { signal } = options;
+  // An aborted read opens nothing: a stream nobody reads would report a missing file as an
+  // uncaught error, and opening a FIFO with no writer would keep the process alive.
+  if (signal?.aborted) return;
+  const stream = createReadStream(path, { highWaterMark: 64 * 1024 });
   const iterator = lines(stream);
   /** @type {(value: undefined) => void} */
   let wake = () => {};

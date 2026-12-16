@@ -5,6 +5,7 @@ import { getEventListeners } from 'node:events';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { setImmediate } from 'node:timers/promises';
 import { fileEvents, quality } from '../runtime/records.mjs';
 
 const RECORDS = 250_000;
@@ -69,4 +70,10 @@ test('a read removes its abort listener when it ends, fails or is aborted', asyn
   assert.equal(getEventListeners(signal, 'abort').length, 0);
   // An already aborted signal reads nothing and does not throw.
   assert.deepEqual(await read(file, signal), []);
+});
+
+test('an already aborted read of a missing file ends quietly', async () => {
+  assert.deepEqual(await read(join(directory, 'missing.ndjson'), AbortSignal.abort()), []);
+  // A stream opened anyway reports ENOENT a turn later with no listener; let it surface here.
+  await setImmediate();
 });
