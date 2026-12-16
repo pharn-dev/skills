@@ -6,7 +6,8 @@ Record these conditions in both manifests. Keep a baseline before changing code;
 post-change trace alone cannot establish improvement.
 
 Declare each value as JSON of this type: workload and nodeVersion are non-blank strings;
-machine is a non-blank string or a non-empty object (for example CPU and memory limits);
+machine is a non-blank string or a non-empty object whose values are non-blank strings
+or numbers (for example CPU and memory limits);
 concurrency, requests and warmupMs are integers of 0 or more; durationMs, intervalMs and
 windowMs are integers of 1 or more. compare reports any other value, such as null, "" or
 "100", as `before: invalid condition: <key>` or `after: invalid condition: <key>`, and

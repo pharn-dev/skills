@@ -574,7 +574,11 @@ const CONDITION_RULES = {
   requests: integer,
   warmupMs: integer,
   nodeVersion: text,
-  machine: (value) => text(value) || (object(value) && Object.keys(value).length > 0),
+  machine: (value) =>
+    text(value) ||
+    (object(value) &&
+      Object.keys(value).length > 0 &&
+      Object.values(value).every((member) => text(member) || typeof member === 'number')),
   windowMs: (value) => integer(value) && value > 0,
 };
 

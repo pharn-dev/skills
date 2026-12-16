@@ -41,6 +41,8 @@ for (const [key, value] of /** @type {[string, unknown][]} */ ([
   ['nodeVersion', 24],
   ['machine', []],
   ['machine', {}],
+  ['machine', { cpus: 2, memoryMb: null }],
+  ['machine', { cpus: 2, memoryMb: '' }],
   ['windowMs', 0],
 ])) {
   test('an invalid ' + key + ' on one side names that side: ' + JSON.stringify(value), async () => {
