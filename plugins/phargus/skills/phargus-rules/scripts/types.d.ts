@@ -201,7 +201,11 @@ export type Summary = {
     routesFolded: boolean;
   };
   /** shortenedValues counts values cut to 200 characters in this summary; it is not an evidence problem. */
-  quality: Quality & { shortenedValues: number };
+  quality: Quality & {
+    shortenedValues: number;
+    /** Only when a capture manifest's events differs from the event envelopes summarize read. */
+    eventCountMismatch?: { manifest: number; read: number };
+  };
   metrics: Record<string, number | null>;
   memory: { first: Record<string, number> | null; last: Record<string, number> | null };
   hotspots: Hotspot[];

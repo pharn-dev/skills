@@ -169,6 +169,15 @@ plugin and its version, and its tag is `<plugin>-vX.Y.Z`, for example
   `npx skills add pharn-dev/skills --skill '*'`, the 16
   `source-command-pharn-*` skills are installed and the CLI will not remove
   them; delete them by hand (for example with `npx skills remove`).
+- `phargus`: `summarize` and `compare` check a capture manifest's `events`
+  against the event envelopes read from `events.ndjson`, counting a window that
+  lists several errors once. A different count, such as a removed final line,
+  sets `quality.eventCountMismatch` (`{ manifest, read }`) and the evidence
+  problem `event count differs from capture manifest`, so `compare` is
+  inconclusive for that side. It used to call a recording that had lost a
+  500 ms request and its server error comparable. A manifest whose `events` is
+  not a non-negative integer is refused; one without `events` is read as before
+  (CORE-1254).
 
 ## [pharn-guard 0.9.0] - 2026-12-16
 

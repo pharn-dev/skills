@@ -432,15 +432,24 @@ export async function summarizeFile(file, options = {}) {
       input.schemaVersion !== 1 ||
       !object(input.quality) ||
       !integer(input.quality.invalidRecords) ||
-      !integer(input.quality.ignoredLogs)
+      !integer(input.quality.ignoredLogs) ||
+      (input.events !== undefined && !integer(input.events))
     )
       throw new Error('unsupported capture manifest');
     manifest = input;
   }
   const interval = samplingInterval(options.intervalMs, manifest?.conditions, manifest?.intervalMs);
   const status = quality();
+  // Event envelopes read, once each: a window listing several errors is one (counts.errors is not).
+  let read = 0;
+  async function* counted() {
+    for await (const record of fileEvents(file, status, options)) {
+      read += 1;
+      yield record;
+    }
+  }
   const result = await summarizeEvents(
-    fileEvents(file, status, options),
+    counted(),
     resolve(file),
     status,
     interval.intervalMs,
@@ -455,6 +464,8 @@ export async function summarizeFile(file, options = {}) {
       result.quality.loss.known = false;
     if (manifest.termination !== 'duration' && manifest.termination !== 'eof')
       result.quality.truncated = true;
+    if (manifest.events !== undefined && manifest.events !== read)
+      result.quality.eventCountMismatch = { manifest: Number(manifest.events), read };
     result.conditions = object(manifest.conditions) ? manifest.conditions : null;
   }
   return result;
@@ -468,6 +479,7 @@ export function evidenceProblems(summary) {
   if (summary.period.durationMs <= 0) reasons.push('no measurement interval');
   if (q.invalidRecords) reasons.push('invalid records');
   if (q.truncated) reasons.push('capture was truncated');
+  if (q.eventCountMismatch) reasons.push('event count differs from capture manifest');
   if (q.gaps) reasons.push('measurement gaps');
   if (q.suspendedSamples) reasons.push('process was suspended during measurement');
   if (!q.loss.known) reasons.push('record loss is unknown');
