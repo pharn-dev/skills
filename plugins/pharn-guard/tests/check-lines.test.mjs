@@ -527,6 +527,36 @@ describe("--base (in a git repository)", () => {
     assert.equal(out.estimate.basis, "listed-lines");
     assert.ok(out.notes.some((n) => /--base was not checked/.test(n)));
   });
+
+  test("a coverage file with no line records is an error naming COVERAGE_FILE_EMPTY, not a passing estimate", () => {
+    writeFileSync(path.join(dir, "coverage", "no-records.info"), "TN:\nSF:src/a.mjs\nend_of_record\n");
+    const argv = ["--report", "report.json", "--coverage", "coverage/no-records.info", "--base", "main"];
+    assert.throws(() => run(argv, { cwd: dir }), /COVERAGE_FILE_EMPTY/);
+    const cli = spawnSync(process.execPath, [SCRIPT, ...argv], { cwd: dir, encoding: "utf8" });
+    assert.equal(cli.status, 2);
+    assert.match(cli.stderr, /^check-lines: coverage\/no-records\.info has no usable coverage records/);
+  });
+
+  test("coverage whose paths are all outside the checkout is an error naming COVERAGE_PATHS_UNMATCHED", () => {
+    writeFileSync(path.join(dir, "coverage", "outside.info"), lcov("/elsewhere/src/a.mjs", { 4: 1, 5: 1, 6: 1 }));
+    const argv = ["--report", "report.json", "--coverage", "coverage/outside.info", "--base", "main"];
+    assert.throws(() => run(argv, { cwd: dir }), /COVERAGE_PATHS_UNMATCHED/);
+  });
+
+  test("coverage that matches the checkout but has no record for an added line keeps the zero-line estimate", () => {
+    writeFileSync(path.join(dir, "coverage", "old-lines.info"), lcov("src/a.mjs", { 1: 1, 2: 1, 3: 1 }));
+    const out = run(["--report", "report.json", "--coverage", "coverage/old-lines.info", "--base", "main"], { cwd: dir });
+    assert.equal(out.coverage.paths, 1);
+    assert.equal(out.coverage.unmatchedPaths, 0);
+    assert.deepEqual(out.estimate, {
+      coveredLines: 0,
+      coverableLines: 0,
+      percent: null,
+      threshold: 80,
+      meetsThreshold: true,
+      basis: "added-lines",
+    });
+  });
 });
 
 /**
