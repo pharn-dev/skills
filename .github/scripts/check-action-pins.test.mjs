@@ -147,7 +147,7 @@ test("a file that is not valid YAML fails with its line", () => {
   const workflow = ["jobs:", "  build:", "    steps:", "      - uses: actions/checkout@v4", "     name: misindented"].join("\n");
   const findings = unpinnedActions(workflow, "ci.yml");
   assert.equal(findings.length, 1);
-  assert.match(findings[0], /^ci\.yml:5 {2}\S/);
+  assert.match(findings[0], /^ci\.yml:5 {2}invalid YAML: \S/);
 });
 
 test("a step, steps list or job given by an alias is checked where the alias puts it, at its anchor", () => {

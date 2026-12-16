@@ -18,7 +18,7 @@ export function unpinnedActions(text, file) {
   const lineCounter = new LineCounter();
   const doc = parseDocument(text, { lineCounter, prettyErrors: false });
   const where = (offset) => `${file}:${lineCounter.linePos(offset).line}`;
-  if (doc.errors.length > 0) return doc.errors.map((error) => `${where(error.pos[0])}  ${error.message}`);
+  if (doc.errors.length > 0) return doc.errors.map((error) => `${where(error.pos[0])}  invalid YAML: ${error.message}`);
   const resolve = (node) => (isAlias(node) ? node.resolve(doc) : node);
   const items = (node) => (isCollection(resolve(node)) ? resolve(node).items : []);
   const pairs = (node, key) => items(node).filter((pair) => isPair(pair) && resolve(pair.key)?.value === key);
