@@ -34,6 +34,11 @@ plugin and its version, and its tag is `<plugin>-vX.Y.Z`, for example
 ### Changed
 
 - Repository (no plugin version change): CI and the comment workflow call
+  `pharn-dev/pharn-guard@94ef53047465529255121bdc5ed6c1c597a6c2e4 # v0.16.0`,
+  whose report names its tool `pharn-guard`. `pharn-guard-install` still writes
+  0.15.0 for users, and the eval fixtures keep their pinned versions
+  (CORE-1230).
+- Repository (no plugin version change): CI and the comment workflow call
   `pharn-dev/pharn-guard@8a3b43796c62706f94316c0f0fbb3c28763d2c45 # v0.15.0`,
   the Action's repository since 2026-12-15: GitHub does not redirect an action
   of a renamed repository. Step ids, job names and artifact names stay
