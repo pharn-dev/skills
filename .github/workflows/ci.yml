@@ -158,12 +158,15 @@ jobs:
           npm test
           npm run test:integration
       # The root suites' coverage of the pharn-gate helpers and .github/scripts, for the same
-      # pharn-gate gate (.pharn/ci.yml reads both reports). They import Node core only, so the
-      # root needs no npm ci. Validate already runs them as a check; this run is for coverage.
+      # pharn-gate gate (.pharn/ci.yml reads both reports). check-action-pins.mjs imports the root's
+      # yaml package, so this step installs the root first. Validate already runs them as a check;
+      # this run is for coverage.
       - id: root-tests
         if: matrix.node == '24'
         working-directory: ${{ github.workspace }}
-        run: npm run test:coverage
+        run: |
+          npm ci
+          npm run test:coverage
       - run: npm run check:package
       # pharn-gate needs this leg's two coverage reports and the PR number; a fork PR's token here
       # cannot comment, so pharn-gate-comment.yml posts it from the default branch instead.
