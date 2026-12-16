@@ -74,6 +74,12 @@ plugin and its version, and its tag is `<plugin>-vX.Y.Z`, for example
   exits 2 naming `COVERAGE_FILE_EMPTY` or `COVERAGE_PATHS_UNMATCHED`, as
   pharn-guard and `check-coverage.mjs` report them. Valid coverage with no
   coverable added lines still passes (CORE-1252).
+- `phargus`: `capture --file` reads a large file in bounded memory. Each line
+  was raced against one pending abort promise, which kept a reaction for every
+  line read (about 100 MiB of heap for 250,000 short records), and its abort
+  listener stayed on the signal after the read ended. One listener now wakes
+  the current wait and is removed when the read ends or fails; a signal still
+  interrupts a read waiting on a silent FIFO (CORE-1256).
 - Repository (no plugin version change): the README status line no longer
   says that `pharn-gate-fix` can tell a PR author to apply the accept label:
   `pharn-ci` 0.4.2 fixed that (CORE-373), and the line says that no eval run
