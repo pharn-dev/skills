@@ -37,6 +37,7 @@ const ERROR_CLASS_LIMIT = 20;
 const NEW_SINCE_COMMIT_LIMIT = 10;
 const TRACKED_ERROR_CLASSES = 1000;
 const TRACKED_COMMITS = 100;
+const TRACKED_PIDS = 100;
 
 // A recording can hold millions of distinct paths. Track the first TRACKED_ROUTE_LIMIT
 // method and path pairs in recording order; later pairs share the reserved (other) id.
@@ -143,6 +144,7 @@ export async function summarizeEvents(events, source, status, intervalMs, interv
   /** @type {number | undefined} */ let previousTimestamp;
   /** @type {Map<string, Hotspot>} */ const sites = new Map();
   /** @type {Set<string>} */ const commitSet = new Set();
+  /** @type {Set<number>} */ const pidSet = new Set();
   /** @type {Record<ErrorOrigin, number>} */ const errorsByOrigin = {
     uncaught: 0,
     rejection: 0,
@@ -235,6 +237,8 @@ export async function summarizeEvents(events, source, status, intervalMs, interv
         );
         firstRaw ??= lastRaw;
         addHotspots(record.data.backpressure.hotspots);
+        if (record.data.pid !== undefined && pidSet.size < TRACKED_PIDS)
+          pidSet.add(record.data.pid);
         fold(metrics, 'heapUsedMaxBytes', record.data.memory.heapUsed);
         fold(metrics, 'rssMaxBytes', record.data.memory.rss);
         fold(metrics, 'externalMaxBytes', record.data.memory.external);
@@ -410,6 +414,7 @@ export async function summarizeEvents(events, source, status, intervalMs, interv
     },
     hotspots: [...sites.values()].sort((a, b) => b.totalStall - a.totalStall).slice(0, 20),
     commits: [...commitSet],
+    pids: [...pidSet],
     newSinceCommit,
     regression,
     errors: {
@@ -483,6 +488,7 @@ export function evidenceProblems(summary) {
   if (q.eventCountMismatch) reasons.push('event count differs from capture manifest');
   if (q.gaps) reasons.push('measurement gaps');
   if (q.suspendedSamples) reasons.push('process was suspended during measurement');
+  if (summary.pids.length > 1) reasons.push('samples from more than one process');
   if (!q.loss.known) reasons.push('record loss is unknown');
   if (q.loss.resets) reasons.push('loss counters reset');
   if (q.loss.delta.samples || q.loss.delta.spans || q.loss.delta.errors)

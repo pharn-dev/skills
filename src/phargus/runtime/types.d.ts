@@ -210,6 +210,8 @@ export type Summary = {
   memory: { first: Record<string, number> | null; last: Record<string, number> | null };
   hotspots: Hotspot[];
   commits: string[];
+  /** Distinct pids of raw samples in order of first appearance, the first 100; a sample without one adds none. */
+  pids: number[];
   /** The first 10 "new since this commit" alerts. */
   newSinceCommit: NewSinceCommit[];
   /** The last regression report's comparisons; null when none was seen. */
