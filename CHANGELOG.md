@@ -37,7 +37,7 @@ plugin and its version, and its tag is `<plugin>-vX.Y.Z`, for example
   `pharn-dev/pharn-guard@94ef53047465529255121bdc5ed6c1c597a6c2e4 # v0.16.0`,
   whose report names its tool `pharn-guard`. `pharn-guard-install` still writes
   0.15.0 for users, and the eval fixtures keep their pinned versions
-  (CORE-1230).
+  (CORE-1230); `pharn-guard` 0.9.0 moves both to 0.16.0.
 - Repository (no plugin version change): CI and the comment workflow call
   `pharn-dev/pharn-guard@8a3b43796c62706f94316c0f0fbb3c28763d2c45 # v0.15.0`,
   the Action's repository since 2026-12-15: GitHub does not redirect an action
@@ -160,6 +160,43 @@ plugin and its version, and its tag is `<plugin>-vX.Y.Z`, for example
   `npx skills add pharn-dev/skills --skill '*'`, the 16
   `source-command-pharn-*` skills are installed and the CLI will not remove
   them; delete them by hand (for example with `npx skills remove`).
+
+## [pharn-guard 0.9.0] - 2026-12-16
+
+### Changed
+
+- `pharn-guard` plugin (`0.9.0`, CORE-613): the skills follow pharn-guard
+  0.16.0 (tag `v0.16.0`, commit 94ef530).
+  - `pharn-guard-install` writes pharn-guard 0.16.0:
+    `pharn-dev/pharn-guard@94ef53047465529255121bdc5ed6c1c597a6c2e4 # v0.16.0`
+    and `npx pharn-guard@0.16.0`. An existing setup is still updated by its
+    `uses:` line alone. The upgrade table in `references/workflows.md` gains a
+    0.16.0 row: the report's `tool.name`, the comment marker, heading and
+    footer, and the log prefix now say pharn-guard; no code, key, input or
+    verdict changes.
+  - Every skill that reads a report, a comment or a log names 0.16.0's values:
+    `tool.name` `"pharn-guard"`, the marker `<!-- pharn-guard -->` (the
+    pharn-gate and pharn-ci markers are still adopted), the heading
+    `## 🛡️ Pharn Guard` and the `pharn-guard:` log lines. The values of
+    earlier versions are still read. `check-lines.mjs` already accepted
+    `"pharn-guard"`; its comment no longer says the release is pending.
+  - The explain reference gains "Behaviour changes in 0.16.0". 0.16.0 adds no
+    message code, policy key, fix kind or report field.
+  - `pharn-guard-policy`'s checker copies pharn-guard 0.16.0's
+    `policy.v1.json` (only its title and descriptions changed) and its label
+    says `policy.v1.json, pharn-guard 0.16.0`. The rules it checks are
+    unchanged.
+- `pharn-guard` evals (CORE-613): the install cases and the manifest's
+  `latest` move to 0.16.0, and their pin graders are regenerated from it. A new
+  case, `install-update-0-15`, updates a pharn-guard 0.15.0 setup
+  (`.github/workflows/pharn-guard.yml`) and expects only its `uses:` line to
+  change. `regen.mjs` builds 0.16.0 and later from `@pharn-guard/cli`. No eval
+  run, in Claude Code or Codex, is recorded for 0.9.0: the owner skipped it for
+  this release.
+- Repository (CORE-613): the not-required `pharn-guard fixtures` job builds
+  0.16.0 in place of 0.15.0. README, LIMITS, CONTRIBUTING and THREAT-MODEL name
+  pharn-guard 0.15.x to 0.16.x and say no eval run covers 0.7.0, 0.8.0 or
+  0.9.0.
 
 ## [pharn-guard 0.8.0] - 2026-12-15
 
@@ -1291,7 +1328,8 @@ plugin and its version, and its tag is `<plugin>-vX.Y.Z`, for example
 - Evals for `pharn-cli`.
 - CI: `claude plugin validate --strict` and markdownlint.
 
-[Unreleased]: https://github.com/pharn-dev/skills/compare/pharn-guard-v0.8.0...HEAD
+[Unreleased]: https://github.com/pharn-dev/skills/compare/pharn-guard-v0.9.0...HEAD
+[pharn-guard 0.9.0]: https://github.com/pharn-dev/skills/compare/pharn-guard-v0.8.0...pharn-guard-v0.9.0
 [pharn-guard 0.8.0]: https://github.com/pharn-dev/skills/compare/pharn-gate-v0.7.0...pharn-guard-v0.8.0
 [pharn-gate 0.7.0]: https://github.com/pharn-dev/skills/compare/pharn-gate-v0.6.0...pharn-gate-v0.7.0
 [phargus 0.2.1]: https://github.com/pharn-dev/skills/compare/phargus-v0.2.0...phargus-v0.2.1

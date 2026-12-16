@@ -158,9 +158,9 @@ describe("readReport", () => {
     const kept = readReport(JSON.stringify(report({ tool: { name: "pharn-gate", version: "0.14.0" } })));
     assert.deepEqual({ ...kept, tool: "pharn-ci 0.1.0" }, readReport(JSON.stringify(report())));
   });
-  test("reads a pharn-guard report (tool.name pharn-guard, the name a release after 0.15.0 writes) the same way", () => {
-    // No release writes tool.name "pharn-guard" yet (CORE-1223), so this takes pharn-gate 0.14.0's CLI report and
-    // changes only the name and the version: the helper must read that release's reports before it ships.
+  test("reads a pharn-guard report (tool.name pharn-guard, the name 0.16.0 and later write) the same way", () => {
+    // 0.16.0 changed only tool.name in the report (CORE-1223; its CHANGELOG and schema/report.v2.json), so this takes
+    // pharn-gate 0.14.0's CLI report and changes only the name and the version.
     const original = JSON.parse(fixtureReport("report-pharn-gate-0.14.0.json"));
     const guard = readReport(JSON.stringify({ ...original, tool: { name: "pharn-guard", version: "0.16.0" } }));
     const gate = readReport(fixtureReport("report-pharn-gate-0.14.0.json"));

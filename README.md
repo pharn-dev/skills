@@ -28,10 +28,10 @@ npx skills add pharn-dev/skills
 </div>
 
 > **Status:** `pharn-guard` is ready to use with Claude Code and covers
-> pharn-guard 0.15.x, pharn-gate 0.14.x and pharn-ci 0.1.x to 0.13.x (the
+> pharn-guard 0.15.x to 0.16.x, pharn-gate 0.14.x and pharn-ci 0.1.x to 0.13.x (the
 > tool's earlier names; the plugin was named `pharn-ci` up to its 0.5.2 and
 > `pharn-gate` from 0.6.0 to 0.7.0). `pharn-guard-install` writes pharn-guard
-> 0.15.0 from the plugin's 0.7.0, and no eval run covers 0.7.0 or 0.8.0 yet. In Codex CLI
+> 0.16.0 from the plugin's 0.9.0, and no eval run covers 0.7.0, 0.8.0 or 0.9.0 yet. In Codex CLI
 > 0.170.0, explain, cover and policy are verified by one run each; install and
 > fix are not. One recorded eval run, before the rename, passed 24 of 32
 > `pharn-ci` cases, mostly failing on grader defects. In that run
@@ -67,8 +67,8 @@ npx skills add pharn-dev/skills
 | `pharn-guard` | `pharn-guard-install` | Adds [Pharn Guard](https://github.com/pharn-dev/pharn-guard) to a repository, or updates an existing pharn-ci or pharn-gate setup to `pharn-dev/pharn-guard`: coverage output from your own test run, checked locally the way Pharn Guard reads it, a `.pharn/ci.yml` with the threshold, and a workflow pinned to a full commit SHA with the test-integrity check (an org policy only when you ask). Never uses `pull_request_target`, asks before installing anything, and leaves the accept label to you. |
 | | `pharn-guard-explain` | Explains a [Pharn Guard](https://github.com/pharn-dev/pharn-guard), pharn-gate or pharn-ci verdict and each message code from its report, PR comment or job log, including test-integrity, org policy and agent-config secret findings and the accept label, finds the cause in your repository and says what would fix it. Changes nothing unless you ask, and never applies the label. |
 | | `pharn-guard-cover` | Writes tests for the added lines Pharn Guard lists as uncovered, re-checks them against a fresh coverage report, and never lowers the threshold, excludes files or adds coverage-ignore comments. |
-| | `pharn-guard-policy` | Drafts an org policy for [Pharn Guard](https://github.com/pharn-dev/pharn-guard) 0.15.x, pharn-gate 0.14.x and pharn-ci 0.4.x to 0.13.x (coverage floor, test-integrity severities, agent settings and MCP rules, protected paths for agent PRs), checks it offline with a bundled checker against Pharn Guard's policy schema, and says how to turn it on. Writes only the policy file you ask for and never weakens an existing policy on its own. |
-| | `pharn-guard-fix` | Works through the fix hints of a [Pharn Guard](https://github.com/pharn-dev/pharn-guard) 0.15.x, pharn-gate 0.14.x or pharn-ci 0.9.x to 0.13.x report: lists each finding's `fix` object (kind, hint, target) with a bundled checker, writes tests for `add-test`, restores or reverts only the findings you ask it to fix, and hands `request-review`, `split-pr` and `none` to a person. Never moves the gate or treats a hint as proof. |
+| | `pharn-guard-policy` | Drafts an org policy for [Pharn Guard](https://github.com/pharn-dev/pharn-guard) 0.15.x to 0.16.x, pharn-gate 0.14.x and pharn-ci 0.4.x to 0.13.x (coverage floor, test-integrity severities, agent settings and MCP rules, protected paths for agent PRs), checks it offline with a bundled checker against Pharn Guard's policy schema, and says how to turn it on. Writes only the policy file you ask for and never weakens an existing policy on its own. |
+| | `pharn-guard-fix` | Works through the fix hints of a [Pharn Guard](https://github.com/pharn-dev/pharn-guard) 0.15.x to 0.16.x, pharn-gate 0.14.x or pharn-ci 0.9.x to 0.13.x report: lists each finding's `fix` object (kind, hint, target) with a bundled checker, writes tests for `add-test`, restores or reverts only the findings you ask it to fix, and hands `request-review`, `split-pr` and `none` to a person. Never moves the gate or treats a hint as proof. |
 | `phargus` | `phargus-setup` | Connects Phargus to your Node.js app and leaves a reproducible start and collector recipe, verified against real samples. |
 | | `phargus-diagnose` | Investigates slow requests, event-loop stalls, GC pressure and stream backpressure, and ranks hypotheses with a next experiment. |
 | | `phargus-verify` | Compares before and after measurements under matching conditions and decides whether a fix helped, regressed, or is inconclusive. |
@@ -265,7 +265,7 @@ reviewed eval run is recorded yet for the current `phargus` content; see its
 
 | Plugin | Agents | Operates |
 | ------ | ------ | -------- |
-| `pharn-guard` | Claude Code. Codex CLI 0.170.0: explain, cover and policy verified, install and fix not; see the [verification record](plugins/pharn-guard/VERIFICATION.md). | pharn-guard 0.15.x, pharn-gate 0.14.x and pharn-ci 0.1.x (Report v1) to 0.13.x (Report v2: test integrity, org policy, agent-config secrets, prompt-injection and dependency checks, fix hints, a private registry allow-list): the Action `pharn-dev/pharn-guard` (`pharn-dev/pharn-gate` in 0.14.x, `pharn-dev/pharn-ci` before 0.14.0) and the `pharn-guard check` CLI (`pharn-gate check` and `pharn-ci check` before). The `pharn-guard-install`, `pharn-guard-cover`, `pharn-guard-policy` and `pharn-guard-fix` helpers need Node 22 or later; `pharn-guard-install` writes workflows for pharn-guard 0.15.0 (`node24` Actions runners) as `pharn-dev/pharn-guard`, pinned to the commit of tag v0.15.0. |
+| `pharn-guard` | Claude Code. Codex CLI 0.170.0: explain, cover and policy verified, install and fix not; see the [verification record](plugins/pharn-guard/VERIFICATION.md). | pharn-guard 0.15.x to 0.16.x, pharn-gate 0.14.x and pharn-ci 0.1.x (Report v1) to 0.13.x (Report v2: test integrity, org policy, agent-config secrets, prompt-injection and dependency checks, fix hints, a private registry allow-list): the Action `pharn-dev/pharn-guard` (`pharn-dev/pharn-gate` in 0.14.x, `pharn-dev/pharn-ci` before 0.14.0) and the `pharn-guard check` CLI (`pharn-gate check` and `pharn-ci check` before). The `pharn-guard-install`, `pharn-guard-cover`, `pharn-guard-policy` and `pharn-guard-fix` helpers need Node 22 or later; `pharn-guard-install` writes workflows for pharn-guard 0.16.0 (`node24` Actions runners) as `pharn-dev/pharn-guard`, pinned to the commit of tag v0.16.0. |
 | `phargus` | Codex and Claude Code. No reviewed eval run recorded for 0.2.0 or 0.2.1; see the [verification record](src/phargus/VERIFICATION.md). | `@pharn-dev/phargus` 0.4.x from npm (tested: 0.4.0, tag v0.4.0), pinned in [compatibility.json](src/phargus/compatibility.json). Node 22.18.0 or later. |
 
 **Plugin versions and tool versions move separately.** The badges above show
@@ -325,7 +325,7 @@ npm ci
 npm run check
 
 # check the pharn-guard eval fixtures against built pharn-guard checkouts, one per pinned version
-node plugins/pharn-guard/evals/fixtures/regen.mjs --check --pharn-guard 0.1.0=../pharn-guard-0.1.0 --pharn-guard 0.2.0=../pharn-guard-0.2.0 --pharn-guard 0.4.0=../pharn-guard-0.4.0 --pharn-guard 0.9.0=../pharn-guard-0.9.0 --pharn-guard 0.13.0=../pharn-guard-0.13.0 --pharn-guard 0.14.0=../pharn-guard-0.14.0 --pharn-guard 0.15.0=../pharn-guard-0.15.0
+node plugins/pharn-guard/evals/fixtures/regen.mjs --check --pharn-guard 0.1.0=../pharn-guard-0.1.0 --pharn-guard 0.2.0=../pharn-guard-0.2.0 --pharn-guard 0.4.0=../pharn-guard-0.4.0 --pharn-guard 0.9.0=../pharn-guard-0.9.0 --pharn-guard 0.13.0=../pharn-guard-0.13.0 --pharn-guard 0.14.0=../pharn-guard-0.14.0 --pharn-guard 0.16.0=../pharn-guard-0.16.0
 
 # run the pharn-guard evals (needs model credentials)
 claude plugin eval plugins/pharn-guard --scaffold --allow-tools Bash Edit Write --trust-plugin --no-publish
