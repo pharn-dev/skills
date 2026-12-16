@@ -2,12 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { constants } from 'node:fs';
-import { access, mkdtemp, open, readFile, rm } from 'node:fs/promises';
+import { access, mkdir, mkdtemp, open, readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
+import { collect } from '../runtime/operations.mjs';
 import { sample, window } from './fixtures.mjs';
 
 const cli = fileURLToPath(new URL('../runtime/phargus.mjs', import.meta.url));
@@ -172,3 +173,121 @@ test('an interrupted capture --file with no events leaves no files', { skip }, a
   await assert.rejects(access(join(out, 'events.ndjson')), { code: 'ENOENT' });
   await assert.rejects(access(join(out, 'manifest.json')), { code: 'ENOENT' });
 });
+
+/**
+ * A project with a stand-in Phargus 0.4.0. Its collector counts the records it consumes as
+ * windows and reports each one on stderr; its dashboard serves nothing. resolvePhargus only
+ * checks that all seven subpath exports exist; collect loads the collector and the dashboard.
+ */
+async function phargusProject() {
+  const project = await mkdtemp(join(scratch, 'project-'));
+  const root = join(project, 'node_modules', '@pharn-dev', 'phargus');
+  await mkdir(root, { recursive: true });
+  await writeFile(join(project, 'package.json'), '{}');
+  await writeFile(
+    join(root, 'collector.cjs'),
+    `exports.createCollector = () => {
+  const consumed = [];
+  const none = { snapshot: () => [] };
+  return {
+    windows: { snapshot: () => consumed },
+    spans: none,
+    alerts: none,
+    async consume(source) {
+      for await (const record of source) {
+        consumed.push(record);
+        process.stderr.write('{"event":"consumed"}\\n');
+      }
+    },
+    async close() {},
+  };
+};
+`,
+  );
+  await writeFile(
+    join(root, 'dashboard.cjs'),
+    `exports.createDashboardServer = async () => ({ url: 'http://127.0.0.1:0', async close() {} });\n`,
+  );
+  const unused = ['agent', 'analyzer', 'plugin-runner', 'otel', 'pharn'];
+  await writeFile(
+    join(root, 'package.json'),
+    JSON.stringify({
+      name: '@pharn-dev/phargus',
+      version: '0.4.0',
+      exports: {
+        ...Object.fromEntries(unused.map((name) => ['./' + name, './collector.cjs'])),
+        './collector': './collector.cjs',
+        './dashboard': './dashboard.cjs',
+        './package.json': './package.json',
+      },
+    }),
+  );
+  return project;
+}
+
+test(
+  'collect --duration-ms returns while a FIFO writer stays open and silent',
+  { skip, timeout: 30_000 },
+  async () => {
+    const input = fifo('collect-duration.fifo');
+    const project = await phargusProject();
+    const run = phargus(['collect', '--project', project, '--file', input, '--duration-ms', '100']);
+    // Nothing is written: the timer can fire before this open, and a line written after the
+    // child dropped its read end would fail with EPIPE.
+    const writer = await openWriter(input, run);
+    // The CLI prints the result only after collect closed the dashboard and the collector.
+    await until(() => run.output.stdout.includes('"command": "collect"'), 'the collect result');
+    // A pending FIFO read cannot be cancelled: the process exits once the writer closes.
+    await writer.close();
+    assert.equal((await run.ended).code, 0, run.output.stderr);
+    const result = JSON.parse(run.output.stdout);
+    assert.equal(result.windows, 0);
+    assert.equal(result.quality.invalidRecords, 0);
+  },
+);
+
+test(
+  'SIGTERM stops collect --file while a FIFO writer stays open and silent',
+  { skip, timeout: 30_000 },
+  async () => {
+    const input = fifo('collect-signal.fifo');
+    const run = phargus(['collect', '--project', await phargusProject(), '--file', input]);
+    const writer = await openWriter(input, run);
+    await writer.write(JSON.stringify(sample(Date.now())) + '\n');
+    // Once the collector has the sample, the next read waits on the silent writer.
+    await until(() => run.output.stderr.includes('"event":"consumed"'), 'the consumed sample');
+    run.child.kill('SIGTERM');
+    await until(() => run.output.stdout.includes('"command": "collect"'), 'the collect result');
+    await writer.close();
+    assert.equal((await run.ended).code, 0, run.output.stderr);
+    const result = JSON.parse(run.output.stdout);
+    assert.equal(result.windows, 1);
+    assert.equal(result.quality.invalidRecords, 0);
+  },
+);
+
+test(
+  'collect returns at once on a signal that already fired, before a FIFO writer opens',
+  { skip, timeout: 30_000 },
+  async () => {
+    const project = await phargusProject();
+    const input = fifo('collect-aborted.fifo');
+    const write = process.stderr.write;
+    process.stderr.write = () => true;
+    let returned = false;
+    const result = collect({ project, file: input, signal: AbortSignal.abort() }).finally(() => {
+      returned = true;
+    });
+    try {
+      await until(() => returned, 'the collect result');
+      assert.equal((await result).command, 'collect');
+    } finally {
+      process.stderr.write = write;
+      // The read end's open still waits in the threadpool for a writer: open and close one so
+      // it settles and this test process can exit.
+      const writer = await openWriter(input, { handles: [] });
+      await writer.close();
+      await result.catch(() => undefined);
+    }
+  },
+);
