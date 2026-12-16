@@ -267,11 +267,14 @@ test(
 );
 
 test(
-  'collect returns at once on a signal that already fired, before a FIFO writer opens',
+  'collect returns at once on a signal that already fired, while a FIFO writer stays silent',
   { skip, timeout: 30_000 },
   async () => {
     const project = await phargusProject();
     const input = fifo('collect-aborted.fifo');
+    // A read-write open does not block, and its write end stays silent: opening the read end
+    // completes at once, and only the signal can end the read.
+    const writer = await open(input, constants.O_RDWR);
     const write = process.stderr.write;
     process.stderr.write = () => true;
     let returned = false;
@@ -283,9 +286,7 @@ test(
       assert.equal((await result).command, 'collect');
     } finally {
       process.stderr.write = write;
-      // The read end's open still waits in the threadpool for a writer: open and close one so
-      // it settles and this test process can exit.
-      const writer = await openWriter(input, { handles: [] });
+      // Closing the only writer ends a read that is still pending, so the result settles.
       await writer.close();
       await result.catch(() => undefined);
     }
