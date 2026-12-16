@@ -95,6 +95,14 @@ plugin and its version, and its tag is `<plugin>-vX.Y.Z`, for example
   compare as one process with the memory and cumulative counters of both; a
   restart that keeps its pid still can. Before and after runs from different
   single processes stay comparable (CORE-1258).
+- `phargus`: `compare` checks the declared measurement conditions on each side
+  before comparing them. A null, blank or wrongly typed value, or a number out
+  of range (such as `machine: null`, `workload: ""`, `requests: "100"` or
+  `windowMs: 0`), is reported as `before: invalid condition: <key>` or
+  `after: invalid condition: <key>` and the comparison is inconclusive. Before,
+  two captures declaring the same null or blank values were comparable.
+  `warmupMs: 0` stays valid; `references/verification.md` lists the accepted
+  values (CORE-1260).
 - Repository (no plugin version change): the README status line no longer
   says that `pharn-gate-fix` can tell a PR author to apply the accept label:
   `pharn-ci` 0.4.2 fixed that (CORE-373), and the line says that no eval run
