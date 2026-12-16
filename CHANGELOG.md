@@ -91,9 +91,10 @@ plugin and its version, and its tag is `<plugin>-vX.Y.Z`, for example
 - `phargus`: `compare` is inconclusive when the raw samples of one recording
   come from more than one process (`samples from more than one process`), and
   a summary lists the distinct sample pids in `pids` (the first 100). A restart
-  appending to the file, with no counter decrease, used to compare as one
-  process with the memory and cumulative counters of both. Before and after
-  runs from different single processes stay comparable (CORE-1258).
+  under a new pid appending to the file, with no counter decrease, used to
+  compare as one process with the memory and cumulative counters of both; a
+  restart that keeps its pid still can. Before and after runs from different
+  single processes stay comparable (CORE-1258).
 - Repository (no plugin version change): the README status line no longer
   says that `pharn-gate-fix` can tell a PR author to apply the accept label:
   `pharn-ci` 0.4.2 fixed that (CORE-373), and the line says that no eval run

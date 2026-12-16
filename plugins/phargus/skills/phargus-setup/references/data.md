@@ -89,10 +89,12 @@ headers from other PIDs (`other-process`, e.g. cluster/forked workers sharing on
 stream) while retaining spans from all PIDs; separate processes remain separate
 measurements. A summary lists the distinct `pid` values of its raw samples in `pids`,
 in order of first appearance (the first 100); a sample without `pid` (an older agent)
-adds none. More than one, such as a restart appending to the file, mixes the memory and
-cumulative counters of separate processes even when no counter decreases: compare
-reports `samples from more than one process` and is inconclusive. Before and after
-recordings from different processes, one each, stay comparable.
+adds none. More than one, such as a restart under a new pid appending to the file, mixes
+the memory and cumulative counters of separate processes even when no counter decreases:
+compare reports `samples from more than one process` and is inconclusive. A restart that
+keeps its pid (a container's PID 1) adds no second entry: only a gap or a counter
+decrease shows it. Before and after recordings from different processes, one each, stay
+comparable.
 
 The helper reports invalid records, ignored logs, truncation, schedule gaps, stalled
 samples, suspended samples and counter resets. A late raw sample whose lateness (spacing
