@@ -541,6 +541,10 @@ describe("--base (in a git repository)", () => {
     writeFileSync(path.join(dir, "coverage", "outside.info"), lcov("/elsewhere/src/a.mjs", { 4: 1, 5: 1, 6: 1 }));
     const argv = ["--report", "report.json", "--coverage", "coverage/outside.info", "--base", "main"];
     assert.throws(() => run(argv, { cwd: dir }), /COVERAGE_PATHS_UNMATCHED/);
+    const cli = spawnSync(process.execPath, [SCRIPT, ...argv], { cwd: dir, encoding: "utf8" });
+    assert.equal(cli.status, 2);
+    assert.match(cli.stderr, /^check-lines: no path in the coverage files is a file in this repository/);
+    assert.doesNotMatch(cli.stderr, /elsewhere/);
   });
 
   test("coverage that matches the checkout but has no record for an added line keeps the zero-line estimate", () => {
@@ -548,6 +552,10 @@ describe("--base (in a git repository)", () => {
     const out = run(["--report", "report.json", "--coverage", "coverage/old-lines.info", "--base", "main"], { cwd: dir });
     assert.equal(out.coverage.paths, 1);
     assert.equal(out.coverage.unmatchedPaths, 0);
+    assert.deepEqual(out.coverableMismatch, [
+      { path: "src/a.mjs", report: 3, local: 0 },
+      { path: "src/new.mjs", report: 1, local: 0 },
+    ]);
     assert.deepEqual(out.estimate, {
       coveredLines: 0,
       coverableLines: 0,
