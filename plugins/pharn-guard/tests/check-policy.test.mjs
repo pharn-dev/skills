@@ -36,9 +36,9 @@ function cli(args, files = {}) {
 }
 
 describe("check-policy", () => {
-  test("the bundled schema is byte for byte pharn-gate 0.14.0's schema/policy.v1.json", () => {
+  test("the bundled schema is byte for byte pharn-guard 0.16.0's schema/policy.v1.json", () => {
     const sha = createHash("sha256").update(readFileSync(SCHEMA_FILE)).digest("hex");
-    assert.equal(sha, "72dad4648c8bc56f9cf0486c48f81ac71b0c1d28acf66ccf33c903bfcb555fb7");
+    assert.equal(sha, "850ea3eaf9a55d421a1058a0231681e24c58ac33ed2e59bef5eedfd9130b2308");
   });
 
   test("a full valid policy and the minimal one pass", () => {
@@ -203,7 +203,7 @@ describe("check-policy", () => {
   test("the CLI: exit 0 with the ok line, exit 1 with one pointer line per problem, exit 2 for input problems", () => {
     const ok = cli(["$DIR/p.json"], { "p.json": '{"version":1}' });
     assert.equal(ok.status, 0);
-    assert.match(ok.stdout, /^ok — .*p\.json is a valid Pharn Guard policy \(policy\.v1\.json, pharn-gate 0\.14\.0\)\n$/);
+    assert.match(ok.stdout, /^ok — .*p\.json is a valid Pharn Guard policy \(policy\.v1\.json, pharn-guard 0\.16\.0\)\n$/);
 
     const bad = cli(["$DIR/p.json"], { "p.json": '{"foo":1,"coverage":{"threshold":"80"}}' });
     assert.equal(bad.status, 1);

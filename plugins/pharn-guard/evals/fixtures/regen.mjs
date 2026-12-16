@@ -5,12 +5,12 @@
 // repository now named pharn-dev/pharn-guard), and each case names the version it was generated with.
 // Node core only.
 //
-//   node plugins/pharn-guard/evals/fixtures/regen.mjs --check --pharn-guard 0.1.0=<checkout> --pharn-guard 0.2.0=<checkout> --pharn-guard 0.4.0=<checkout> --pharn-guard 0.9.0=<checkout> --pharn-guard 0.13.0=<checkout> --pharn-guard 0.14.0=<checkout> --pharn-guard 0.15.0=<checkout>
-//   node plugins/pharn-guard/evals/fixtures/regen.mjs --write --pharn-guard 0.1.0=<checkout> --pharn-guard 0.2.0=<checkout> --pharn-guard 0.4.0=<checkout> --pharn-guard 0.9.0=<checkout> --pharn-guard 0.13.0=<checkout> --pharn-guard 0.14.0=<checkout> --pharn-guard 0.15.0=<checkout>
+//   node plugins/pharn-guard/evals/fixtures/regen.mjs --check --pharn-guard 0.1.0=<checkout> --pharn-guard 0.2.0=<checkout> --pharn-guard 0.4.0=<checkout> --pharn-guard 0.9.0=<checkout> --pharn-guard 0.13.0=<checkout> --pharn-guard 0.14.0=<checkout> --pharn-guard 0.16.0=<checkout>
+//   node plugins/pharn-guard/evals/fixtures/regen.mjs --write --pharn-guard 0.1.0=<checkout> --pharn-guard 0.2.0=<checkout> --pharn-guard 0.4.0=<checkout> --pharn-guard 0.9.0=<checkout> --pharn-guard 0.13.0=<checkout> --pharn-guard 0.14.0=<checkout> --pharn-guard 0.16.0=<checkout>
 //
 // Pass one checkout per version in manifest.pharnGuard, each at its pinned commit and built first:
-// pnpm install --frozen-lockfile && pnpm --filter @pharn-gate/cli... build (@pharn-ci/cli... before 0.14.0; 0.15.0 keeps
-// the workspace name @pharn-gate/cli). --pharn-gate is accepted as another name for --pharn-guard, the flag's name before
+// pnpm install --frozen-lockfile && pnpm --filter @pharn-guard/cli... build (@pharn-ci/cli... before 0.14.0,
+// @pharn-gate/cli... from 0.14.0 to 0.15.x). --pharn-gate is accepted as another name for --pharn-guard, the flag's name before
 // the rename.
 // --check exits 1 and prints a diff when a scaffold or grader is out of date; --write rewrites them.
 import { spawnSync } from "node:child_process";
@@ -456,12 +456,14 @@ function lineDiff(label, before, after) {
 }
 
 /**
- * The CLI's workspace package: @pharn-ci/cli up to 0.13.x, @pharn-gate/cli from 0.14.0, when the tool was renamed. 0.15.0
- * publishes the CLI to npm as pharn-guard but keeps the private workspace name @pharn-gate/cli.
+ * The CLI's workspace package: @pharn-ci/cli up to 0.13.x, @pharn-gate/cli from 0.14.0, when the tool was renamed, and
+ * @pharn-guard/cli from 0.16.0. 0.15.0 published the CLI to npm as pharn-guard but kept the private workspace name
+ * @pharn-gate/cli; 0.16.0 renamed the workspace packages (CORE-1222).
  */
 export function cliPackage(version) {
   const [major, minor] = version.split(".").map(Number);
-  return major === 0 && minor < 14 ? "@pharn-ci/cli" : "@pharn-gate/cli";
+  if (major === 0 && minor < 14) return "@pharn-ci/cli";
+  return major === 0 && minor < 16 ? "@pharn-gate/cli" : "@pharn-guard/cli";
 }
 
 async function loadTools(pharnGuard, version, pin) {

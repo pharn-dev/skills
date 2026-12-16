@@ -123,20 +123,20 @@ pharn-gate 0.14.0, pharn-guard from 0.15.0), so line numbers and message texts m
 v1, 0.2.0 for the 0.2.x accept-label cases, 0.4.0 for the policy and 0.4.x
 explain cases, 0.9.0 for the `pharn-guard-fix` cases, which need Report v2's `fix`
 objects, 0.13.0 for `explain-dependency-d05`, 0.14.0 for `cover-import-pressure`,
-0.15.0 for the install cases) and names in `latest` the version
-`pharn-guard-install` writes (0.15.0); each case names
+0.16.0 for the install cases) and names in `latest` the version
+`pharn-guard-install` writes (0.16.0); each case names
 the version it was generated with. A case's `expect.fixes` lists the fix kind
 and target of every message and finding, so a Pharn Guard change to the fix tables
 fails the check. The install cases' pin graders (`pinGraders` in the manifest)
 are generated from `latest`, so a release moves them with the manifest.
 Regenerate them, and the whole-file graders built from the scaffolds' files,
 with
-`node plugins/pharn-guard/evals/fixtures/regen.mjs --write --pharn-guard 0.1.0=<checkout> --pharn-guard 0.2.0=<checkout> --pharn-guard 0.4.0=<checkout> --pharn-guard 0.9.0=<checkout> --pharn-guard 0.13.0=<checkout> --pharn-guard 0.14.0=<checkout> --pharn-guard 0.15.0=<checkout>`
+`node plugins/pharn-guard/evals/fixtures/regen.mjs --write --pharn-guard 0.1.0=<checkout> --pharn-guard 0.2.0=<checkout> --pharn-guard 0.4.0=<checkout> --pharn-guard 0.9.0=<checkout> --pharn-guard 0.13.0=<checkout> --pharn-guard 0.14.0=<checkout> --pharn-guard 0.16.0=<checkout>`
 after changing a case's tree or a targeted version; `--check` reports
 drift without writing. Each checkout must be `pharn-dev/pharn-guard` (named pharn-gate and pharn-ci
 before) at the commit pinned for its version, built with
-`pnpm install --frozen-lockfile && pnpm --filter @pharn-gate/cli... build`
-(`@pharn-ci/cli...` up to 0.13.0; 0.15.0 keeps `@pharn-gate/cli`), and
+`pnpm install --frozen-lockfile && pnpm --filter @pharn-guard/cli... build`
+(`@pharn-ci/cli...` up to 0.13.0, `@pharn-gate/cli...` for 0.14.0 and 0.15.0), and
 Node must be the pinned version. `--pharn-gate` is accepted as another name for
 `--pharn-guard`. The Action-only accept-label codes are
 produced by applying the core's own accept-label functions to the case's

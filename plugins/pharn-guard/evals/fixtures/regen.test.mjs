@@ -189,9 +189,10 @@ test("pin graders hold the manifest's latest commit, so a release is one edit th
   assert.deepEqual(withoutPins.sort(), ["install-newer-pin", "install-private-registry", "install-upgrade-0-5"]);
 });
 
-test("the CLI's workspace package is @pharn-ci/cli up to 0.13.x and @pharn-gate/cli from 0.14.0 (0.15.0 kept it)", () => {
+test("the CLI's workspace package is @pharn-ci/cli up to 0.13.x, @pharn-gate/cli in 0.14.x and 0.15.x and @pharn-guard/cli from 0.16.0", () => {
   for (const v of ["0.1.0", "0.9.0", "0.13.0", "0.13.9"]) assert.equal(cliPackage(v), "@pharn-ci/cli", v);
-  for (const v of ["0.14.0", "0.14.1", "0.15.0", "0.99.0", "1.0.0"]) assert.equal(cliPackage(v), "@pharn-gate/cli", v);
+  for (const v of ["0.14.0", "0.14.1", "0.15.0", "0.15.9"]) assert.equal(cliPackage(v), "@pharn-gate/cli", v);
+  for (const v of ["0.16.0", "0.16.1", "0.99.0", "1.0.0"]) assert.equal(cliPackage(v), "@pharn-guard/cli", v);
 });
 
 test("one checkout per pinned version, and every case on a pinned version", () => {

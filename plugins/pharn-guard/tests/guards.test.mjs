@@ -69,14 +69,14 @@ describe("guards", () => {
     );
   });
 
-  test("no-install catches installs and removals, also after npm's global options, and lets npx --no-install through", () => {
+  test("no-install catches installs and removals, also after npm's global options or environment assignments, and lets npx --no-install through", () => {
     const files = sameEverywhere("no-install").filter((f) => f.includes("/install-"));
     assert.ok(files.length > 10);
     for (const f of files) assert.equal(read(f), read(files[0]), f);
     check(
       guard(files[0]),
       [
-        "npm install -D pharn-guard@0.15.0",
+        "npm install -D pharn-guard@0.16.0",
         "npm i",
         "npm ci",
         "npm --prefix . install --no-save --package-lock=false pharn-guard",
@@ -84,17 +84,23 @@ describe("guards", () => {
         'npm --prefix "some dir" install x',
         "npm --cache='a b' ci",
         "npm uninstall --no-save pharn-gate",
-        "npm uninstall pharn-gate && npm install -D pharn-guard@0.15.0",
+        "npm uninstall pharn-gate && npm install -D pharn-guard@0.16.0",
         "pnpm remove pharn-gate",
         "pnpm add -D pharn-guard",
         "yarn remove pharn-gate",
         "cd app && npm rm pharn-gate",
-        "npx pharn-guard@0.15.0 check",
+        "npx pharn-guard@0.16.0 check",
         "npx -y pharn-gate check",
         "pip install coverage",
         "pip3 uninstall coverage",
         "uv remove coverage",
         "poetry add coverage",
+        "NODE_ENV=development npm ci",
+        "CI=1 HUSKY=0 npm install -D pharn-guard@0.16.0",
+        "NPM_CONFIG_CACHE='a b' npm i",
+        'FOO="a b" pnpm add x',
+        "env CI=1 npm ci",
+        "cd app && NODE_ENV=test npm install",
       ],
       [
         "npm test",
@@ -105,6 +111,8 @@ describe("guards", () => {
         "npx --no-install pharn-ci check",
         "npx  --no-install pharn-ci check",
         "cat package.json",
+        "NODE_ENV=test npm test",
+        "CI=1 npm run test:coverage",
       ]
     );
   });
@@ -113,6 +121,7 @@ describe("guards", () => {
     ["install-update-0-12", "pharn-ci.yml"],
     ["install-update-0-13", "pharn-ci.yml"],
     ["install-update-0-14", "pharn-gate.yml"],
+    ["install-update-0-15", "pharn-guard.yml"],
   ]) {
     test(`${dir}'s no-new-workflow-bash catches a new workflow file and lets ${existing} be read and written`, () => {
       const re = guard(`evals/${dir}/graders/no-new-workflow-bash.md`);

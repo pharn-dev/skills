@@ -12,19 +12,20 @@ import { missingCodes, missingKeys, policyKeyPaths, reportCodes } from "./lib/sc
 const PLUGIN = fileURLToPath(new URL("../", import.meta.url));
 const read = (rel) => readFileSync(PLUGIN + rel, "utf8");
 
-// Byte copies of pharn-guard v0.15.0's schema/report.v2.json, schema/policy.v1.json and docs/output.md (the code table
-// the report schema's code description points to). The two schemas are unchanged since pharn-gate v0.14.0.
+// Byte copies of pharn-guard v0.16.0's schema/report.v2.json, schema/policy.v1.json and docs/output.md (the code table
+// the report schema's code description points to). v0.16.0 adds "pharn-guard" to the report's tool.name enum and renames
+// the product in titles, descriptions and the table's text; it adds no code, kind or key.
 const REPORT_SCHEMA = "tests/fixtures/report.v2.json";
 const POLICY_SCHEMA = "skills/pharn-guard-policy/scripts/policy.v1.json";
 const CODE_TABLE = "tests/fixtures/output.md";
 const PINS = {
-  [REPORT_SCHEMA]: "cc6d8941233e2ec5e39d3645e4d343b202b236825f5d0751fbeba564cba78547",
-  [POLICY_SCHEMA]: "72dad4648c8bc56f9cf0486c48f81ac71b0c1d28acf66ccf33c903bfcb555fb7",
-  [CODE_TABLE]: "df2e475ab169e8aee62462b9055d27d201c71d7b31cb8973a877f973016aace8",
+  [REPORT_SCHEMA]: "9546a762f5595cd293eaf160d66e10771c9a42d1249c168eb03851d650ce6703",
+  [POLICY_SCHEMA]: "850ea3eaf9a55d421a1058a0231681e24c58ac33ed2e59bef5eedfd9130b2308",
+  [CODE_TABLE]: "b1e128f6d93fb3392d3fb9476b37399fc015a2048dd780ad7791380cac71dc7d",
 };
 
-describe("pharn-guard skills against pharn-gate v0.14.0's schemas", () => {
-  test("the schema and code table copies are pharn-gate v0.14.0's", () => {
+describe("pharn-guard skills against pharn-guard v0.16.0's schemas", () => {
+  test("the schema and code table copies are pharn-guard v0.16.0's", () => {
     for (const [rel, sha] of Object.entries(PINS)) {
       const digest = createHash("sha256")
         .update(readFileSync(PLUGIN + rel))
