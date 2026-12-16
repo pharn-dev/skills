@@ -464,7 +464,8 @@ export async function summarizeFile(file, options = {}) {
       result.quality.loss.known = false;
     if (manifest.termination !== 'duration' && manifest.termination !== 'eof')
       result.quality.truncated = true;
-    if (manifest.events !== undefined && manifest.events !== read)
+    // Only a whole read is counted: status.truncated means --max-events stopped it early.
+    if (!status.truncated && manifest.events !== undefined && manifest.events !== read)
       result.quality.eventCountMismatch = { manifest: Number(manifest.events), read };
     result.conditions = object(manifest.conditions) ? manifest.conditions : null;
   }

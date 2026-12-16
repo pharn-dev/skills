@@ -54,10 +54,15 @@ test('a capture missing its complete final line is not comparable', async () => 
     await writeFile(after.eventsPath, lines.slice(0, 4).join('\n') + '\n');
     const afterSummary = await summarize(after);
     assert.deepEqual(afterSummary.quality.eventCountMismatch, { manifest: 5, read: 4 });
-    const result = compareSummaries(await summarize(before), afterSummary);
+    const beforeSummary = await summarize(before);
+    const result = compareSummaries(beforeSummary, afterSummary);
     assert.equal(result.comparable, false);
     assert.equal(result.verdict, 'inconclusive');
     assert.deepEqual(result.reasons, [`after: ${MISMATCH}`]);
+    const swapped = compareSummaries(afterSummary, beforeSummary);
+    assert.equal(swapped.comparable, false);
+    assert.equal(swapped.verdict, 'inconclusive');
+    assert.deepEqual(swapped.reasons, [`before: ${MISMATCH}`]);
   });
 });
 
@@ -111,5 +116,19 @@ test('a manifest without an event count is accepted and a malformed count is ref
       summarizeFile(input, { manifest: malformedFile }),
       /unsupported capture manifest/,
     );
+  });
+});
+
+test('a read cut short by --max-events is truncated, not an event count mismatch', async () => {
+  await inDirectory(async (directory) => {
+    const { eventsPath, manifestPath: manifest } = await captured(directory, 'run');
+    const capped = await summarizeFile(eventsPath, { manifest, maxEvents: 3 });
+    assert.equal(capped.quality.eventCountMismatch, undefined);
+    assert.deepEqual(evidenceProblems(capped), ['capture was truncated']);
+    // A cap the file does not reach still reads it whole: a removed line is reported.
+    const lines = (await readFile(eventsPath, 'utf8')).trimEnd().split('\n');
+    await writeFile(eventsPath, lines.slice(0, 4).join('\n') + '\n');
+    const removed = await summarizeFile(eventsPath, { manifest, maxEvents: 5 });
+    assert.deepEqual(removed.quality.eventCountMismatch, { manifest: 5, read: 4 });
   });
 });

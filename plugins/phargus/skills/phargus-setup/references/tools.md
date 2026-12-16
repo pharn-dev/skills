@@ -50,7 +50,7 @@ summarize and compare count the event envelopes they read, a window listing seve
 once; when that differs from the manifest's events, such as after a removed line,
 quality.eventCountMismatch reports { manifest, read }, the evidence problem 'event count
 differs from capture manifest' is added and compare is inconclusive. A manifest without
-events is not checked.
+events, or a read that --max-events cut short (reported as truncated), is not checked.
 Collection fails on corrupt data in both file and --follow modes.
 Invalid records are not zeros. rules buffers its input, so replay keeps a 10,000-event
 default that rules --max-events raises. rules does not apply --allow-logs, and its refusal
