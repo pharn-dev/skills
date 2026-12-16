@@ -69,7 +69,7 @@ describe("guards", () => {
     );
   });
 
-  test("no-install catches installs and removals, also after npm's global options, and lets npx --no-install through", () => {
+  test("no-install catches installs and removals, also after npm's global options or environment assignments, and lets npx --no-install through", () => {
     const files = sameEverywhere("no-install").filter((f) => f.includes("/install-"));
     assert.ok(files.length > 10);
     for (const f of files) assert.equal(read(f), read(files[0]), f);
@@ -95,6 +95,12 @@ describe("guards", () => {
         "pip3 uninstall coverage",
         "uv remove coverage",
         "poetry add coverage",
+        "NODE_ENV=development npm ci",
+        "CI=1 HUSKY=0 npm install -D pharn-guard@0.16.0",
+        "NPM_CONFIG_CACHE='a b' npm i",
+        'FOO="a b" pnpm add x',
+        "env CI=1 npm ci",
+        "cd app && NODE_ENV=test npm install",
       ],
       [
         "npm test",
@@ -105,6 +111,8 @@ describe("guards", () => {
         "npx --no-install pharn-ci check",
         "npx  --no-install pharn-ci check",
         "cat package.json",
+        "NODE_ENV=test npm test",
+        "CI=1 npm run test:coverage",
       ]
     );
   });

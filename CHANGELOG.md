@@ -192,11 +192,15 @@ plugin and its version, and its tag is `<plugin>-vX.Y.Z`, for example
   (`.github/workflows/pharn-guard.yml`) and expects only its `uses:` line to
   change. `regen.mjs` builds 0.16.0 and later from `@pharn-guard/cli`. No eval
   run, in Claude Code or Codex, is recorded for 0.9.0: the owner skipped it for
-  this release.
+  this release. The `no-install` guard also catches an install behind
+  environment assignments (`NODE_ENV=development npm ci`, `env CI=1 npm ci`),
+  and the `install-update-0-12`, `-0-13` and `-0-14` answer graders require
+  the 0.16.0 `tool.name` change, as the skill does.
 - Repository (CORE-613): the not-required `pharn-guard fixtures` job builds
   0.16.0 in place of 0.15.0. README, LIMITS, CONTRIBUTING and THREAT-MODEL name
   pharn-guard 0.15.x to 0.16.x and say no eval run covers 0.7.0, 0.8.0 or
-  0.9.0.
+  0.9.0. README and LIMITS say the Codex CLI run covers the plugin's 0.5.2
+  skills only.
 
 ## [pharn-guard 0.8.0] - 2026-12-15
 
