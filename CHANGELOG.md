@@ -82,6 +82,12 @@ plugin and its version, and its tag is `<plugin>-vX.Y.Z`, for example
   interrupts a read waiting on a silent FIFO. A capture interrupted before its
   read starts no longer opens the file, so a FIFO that no writer has opened no
   longer keeps the process running (CORE-1256).
+- `phargus`: `collect --file` without `--follow` stops at `--duration-ms` and
+  on SIGINT or SIGTERM while its input, such as a FIFO, stays open and silent:
+  it prints its result and closes the dashboard. It used to wait for the next
+  line or for the writer to close. The process still exits only once the
+  writer writes or closes, because a pending read on a pipe cannot be
+  cancelled (CORE-1259).
 - Repository (no plugin version change): the README status line no longer
   says that `pharn-gate-fix` can tell a PR author to apply the accept label:
   `pharn-ci` 0.4.2 fixed that (CORE-373), and the line says that no eval run
