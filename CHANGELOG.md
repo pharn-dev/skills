@@ -65,6 +65,15 @@ plugin and its version, and its tag is `<plugin>-vX.Y.Z`, for example
 
 ### Fixed
 
+- `pharn-guard`: `pharn-guard-cover`'s `check-lines.mjs` no longer reports a
+  passing estimate (`meetsThreshold: true`, `percent: null`) from coverage it
+  could not use. A coverage file with no usable records (lcov with only `TN:`,
+  `SF:` and `end_of_record`), or coverage whose paths match no file in the
+  repository (a `DA:` record under a path outside the checkout), measured zero
+  coverable lines, which `--base` read as meeting the threshold. The helper now
+  exits 2 naming `COVERAGE_FILE_EMPTY` or `COVERAGE_PATHS_UNMATCHED`, as
+  pharn-guard and `check-coverage.mjs` report them. Valid coverage with no
+  coverable added lines still passes (CORE-1252).
 - Repository (no plugin version change): the README status line no longer
   says that `pharn-gate-fix` can tell a PR author to apply the accept label:
   `pharn-ci` 0.4.2 fixed that (CORE-373), and the line says that no eval run
