@@ -6,6 +6,7 @@ import {
   qualityTracker,
   object,
   integer,
+  positiveInteger,
   samplingInterval,
   sampleInterval,
   shorten,
@@ -561,6 +562,36 @@ function coverageProblems(summary) {
   return reasons;
 }
 
+/** @param {unknown} value */
+function text(value) {
+  return typeof value === 'string' && value.trim() !== '';
+}
+
+// Declared values compare accepts; coverageProblems checks durationMs and intervalMs.
+/** @type {Record<string, (value: unknown) => boolean>} */
+const CONDITION_RULES = {
+  workload: text,
+  concurrency: integer,
+  requests: integer,
+  warmupMs: integer,
+  nodeVersion: text,
+  machine: (value) =>
+    text(value) ||
+    (object(value) &&
+      Object.keys(value).length > 0 &&
+      Object.values(value).every((member) => text(member) || typeof member === 'number')),
+  windowMs: positiveInteger,
+};
+
+/** Declared conditions with an unusable value; an absent key is a missing condition. @param {Summary} summary */
+function conditionProblems(summary) {
+  const conditions = summary.conditions;
+  if (!conditions) return [];
+  return Object.entries(CONDITION_RULES)
+    .filter(([key, valid]) => conditions[key] !== undefined && !valid(conditions[key]))
+    .map(([key]) => 'invalid condition: ' + key);
+}
+
 /** @param {Summary} before @param {Summary} after */
 export function compareSummaries(before, after) {
   const reasons = [
@@ -568,6 +599,8 @@ export function compareSummaries(before, after) {
     ...evidenceProblems(after).map((r) => 'after: ' + r),
     ...coverageProblems(before).map((r) => 'before: ' + r),
     ...coverageProblems(after).map((r) => 'after: ' + r),
+    ...conditionProblems(before).map((r) => 'before: ' + r),
+    ...conditionProblems(after).map((r) => 'after: ' + r),
   ];
   if (!matchesCoverage(before.period.durationMs, after.period.durationMs))
     reasons.push('different recorded measurement durations');
