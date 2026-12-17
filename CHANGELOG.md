@@ -207,6 +207,16 @@ plugin and its version, and its tag is `<plugin>-vX.Y.Z`, for example
   500 ms request and its server error comparable. A manifest whose `events` is
   not a non-negative integer is refused; one without `events` is read as before
   (CORE-1254).
+- Repository (no plugin version change): `npm run check:pins` reads each
+  workflow and composite action as parsed YAML, with the `yaml` package (2.9.1,
+  an exact root devDependency). It passed a tag in a flow mapping
+  (`- { uses: actions/checkout@v4 }`), behind a quoted key
+  (`- "uses": actions/checkout@v4`) or in a folded value (`uses: >-`). It
+  checks each step's `uses` and each reusable workflow call, still passes a
+  full commit SHA or a `./` path, ignores `uses:` text in scripts, comments,
+  inputs and `env`, and fails a file that is not valid YAML at its line. The
+  `Phargus (Node 24)` job installs the root before its root coverage run
+  (CORE-1261).
 
 ## [pharn-guard 0.9.0] - 2026-12-16
 

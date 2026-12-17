@@ -1,7 +1,7 @@
 // Every shipped skill's frontmatter fits the Agent Skills spec: `name` matches its directory, is at most 64
 // characters and is lowercase words joined by hyphens; `description` is one line of 1 to 1024 characters; and
-// `compatibility`, when present, is at most 500. The frontmatter is read by hand, so the root package needs no
-// YAML dependency, and a description that spans lines (a block scalar or a wrapped value) fails.
+// `compatibility`, when present, is at most 500. The frontmatter is read by hand, so a description that spans
+// lines (a block scalar or a wrapped value) fails.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
