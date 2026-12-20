@@ -5,8 +5,8 @@ memory analysis, fix verification, and alert rules. This directory holds the sou
 and tooling for the `phargus` plugin in [pharn-dev/skills](https://github.com/pharn-dev/skills);
 the plugin itself is generated into plugins/phargus/ at the repository root.
 
-Status: 0.2.1, for the `@pharn-dev/phargus` 0.4.x runtime. Deterministic checks pass;
-no reviewed eval run is recorded for 0.2.0 or 0.2.1 yet. See [VERIFICATION.md](VERIFICATION.md).
+Status: 0.2.2, for the `@pharn-dev/phargus` 0.4.x runtime. Deterministic checks pass;
+no reviewed eval run is recorded for 0.2.0 to 0.2.2 yet. See [VERIFICATION.md](VERIFICATION.md).
 
 Five workflows share one tested Phargus contract. Each skill includes its own references
 and Node-core-only helpers, so a single copied skill works without this checkout or its

@@ -31,16 +31,16 @@ npx skills add pharn-dev/skills
 > pharn-guard 0.15.x to 0.16.x, pharn-gate 0.14.x and pharn-ci 0.1.x to 0.13.x (the
 > tool's earlier names; the plugin was named `pharn-ci` up to its 0.5.2 and
 > `pharn-gate` from 0.6.0 to 0.7.0). `pharn-guard-install` writes pharn-guard
-> 0.16.0 from the plugin's 0.9.0, and no eval run covers 0.7.0, 0.8.0 or 0.9.0 yet. In Codex CLI
+> 0.16.0 from the plugin's 0.9.0, and no eval run covers 0.7.0 to 0.9.1 yet. In Codex CLI
 > 0.170.0, explain, cover and policy are verified by one run each; install and
 > fix are not. One recorded eval run, before the rename, passed 24 of 32
 > `pharn-ci` cases, mostly failing on grader defects. In that run
 > `pharn-guard-fix` told a PR author to apply the accept label, which the check
 > ignores from the author; the plugin's 0.4.2 fixed the skill, and no eval run
 > since then covers that case. See
-> [LIMITS](LIMITS.md#tested-combinations). `phargus` 0.2.1 targets the
+> [LIMITS](LIMITS.md#tested-combinations). `phargus` 0.2.2 targets the
 > `@pharn-dev/phargus` 0.4.x runtime published on npm (tested: 0.4.0); no
-> reviewed eval run is recorded for 0.2.0 or 0.2.1. See
+> reviewed eval run is recorded for 0.2.0 to 0.2.2. See
 > [Compatibility](#compatibility).
 
 ---
@@ -137,7 +137,7 @@ install with the [Skills CLI](#skills-cli) (`--agent codex`). One run of each in
 Codex CLI 0.170.0, on the plugin's 0.5.2 skills (then named `pharn-ci-*`),
 verified `pharn-guard-explain`, `pharn-guard-cover` and `pharn-guard-policy`;
 `pharn-guard-install` and `pharn-guard-fix` are not verified. No Codex run
-covers the plugin's 0.6.0 to 0.9.0. See
+covers the plugin's 0.6.0 to 0.9.1. See
 the [verification record](plugins/pharn-guard/VERIFICATION.md).
 
 ```bash
@@ -267,8 +267,8 @@ reviewed eval run is recorded yet for the current `phargus` content; see its
 
 | Plugin | Agents | Operates |
 | ------ | ------ | -------- |
-| `pharn-guard` | Claude Code. Codex CLI 0.170.0, plugin 0.5.2 only: explain, cover and policy verified, install and fix not; no Codex run covers 0.6.0 to 0.9.0; see the [verification record](plugins/pharn-guard/VERIFICATION.md). | pharn-guard 0.15.x to 0.16.x, pharn-gate 0.14.x and pharn-ci 0.1.x (Report v1) to 0.13.x (Report v2: test integrity, org policy, agent-config secrets, prompt-injection and dependency checks, fix hints, a private registry allow-list): the Action `pharn-dev/pharn-guard` (`pharn-dev/pharn-gate` in 0.14.x, `pharn-dev/pharn-ci` before 0.14.0) and the `pharn-guard check` CLI (`pharn-gate check` and `pharn-ci check` before). The `pharn-guard-install`, `pharn-guard-cover`, `pharn-guard-policy` and `pharn-guard-fix` helpers need Node 22 or later; `pharn-guard-install` writes workflows for pharn-guard 0.16.0 (`node24` Actions runners) as `pharn-dev/pharn-guard`, pinned to the commit of tag v0.16.0. |
-| `phargus` | Codex and Claude Code. No reviewed eval run recorded for 0.2.0 or 0.2.1; see the [verification record](src/phargus/VERIFICATION.md). | `@pharn-dev/phargus` 0.4.x from npm (tested: 0.4.0, tag v0.4.0), pinned in [compatibility.json](src/phargus/compatibility.json). Node 22.18.0 or later. |
+| `pharn-guard` | Claude Code. Codex CLI 0.170.0, plugin 0.5.2 only: explain, cover and policy verified, install and fix not; no Codex run covers 0.6.0 to 0.9.1; see the [verification record](plugins/pharn-guard/VERIFICATION.md). | pharn-guard 0.15.x to 0.16.x, pharn-gate 0.14.x and pharn-ci 0.1.x (Report v1) to 0.13.x (Report v2: test integrity, org policy, agent-config secrets, prompt-injection and dependency checks, fix hints, a private registry allow-list): the Action `pharn-dev/pharn-guard` (`pharn-dev/pharn-gate` in 0.14.x, `pharn-dev/pharn-ci` before 0.14.0) and the `pharn-guard check` CLI (`pharn-gate check` and `pharn-ci check` before). The `pharn-guard-install`, `pharn-guard-cover`, `pharn-guard-policy` and `pharn-guard-fix` helpers need Node 22 or later; `pharn-guard-install` writes workflows for pharn-guard 0.16.0 (`node24` Actions runners) as `pharn-dev/pharn-guard`, pinned to the commit of tag v0.16.0. |
+| `phargus` | Codex and Claude Code. No reviewed eval run recorded for 0.2.0 to 0.2.2; see the [verification record](src/phargus/VERIFICATION.md). | `@pharn-dev/phargus` 0.4.x from npm (tested: 0.4.0, tag v0.4.0), pinned in [compatibility.json](src/phargus/compatibility.json). Node 22.18.0 or later. |
 
 **Plugin versions and tool versions move separately.** The badges above show
 each plugin's own version. The tool version a plugin was written for is stated
