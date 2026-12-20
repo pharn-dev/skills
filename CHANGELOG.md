@@ -33,6 +33,10 @@ plugin and its version, and its tag is `<plugin>-vX.Y.Z`, for example
 
 ### Changed
 
+- `pharn-guard-explain`: explains `INJECTION_TEXT_UNSCANNED` (pharn-guard
+  0.17.0), the `rule: "P01"` messages that 0.17.0 keeps apart from the run's
+  own setup messages, and that 0.17.0 skips an lcov `DA` record with an empty
+  hit count instead of reading it as 0.
 - Repository (no plugin version change): the README status line, its
   Compatibility table, LIMITS and `src/phargus/README.md` name `phargus` 0.2.2
   and `pharn-guard` 0.9.1 and say that no reviewed eval run is recorded for
