@@ -491,7 +491,10 @@ be a file with a backslash in its name (see above).
 
 Malformed lcov `DA` records or Cobertura `<line>` elements were skipped. A
 truncated or hand-edited file can show more coverage than the tests gave:
-regenerate it and check the reporter finished.
+regenerate it and check the reporter finished. From 0.17.0 a `DA` record with
+an empty hit count (`DA:2,`, `DA:2,,<checksum>`) is skipped and counted here;
+before, it was read as 0 hits, so its line counted as uncovered. Only an
+explicit `DA:2,0` is an uncovered line.
 
 ## Inputs the change controls (warnings)
 
@@ -1356,6 +1359,7 @@ scan.
 | `INJECTION_PI03` | warn | An added line holds a known prompt-injection phrase of the versioned list (dropping earlier instructions, a persona switch, secrecy towards the user, chat-template tokens), or one of the policy's `injection.phrases`. |
 | `INJECTION_PI04` | warn | A line added to an agent instruction file holds a base64 or hex run of more than 200 characters. |
 | `INJECTION_PI05` | warn | An agent instruction file is added inside `node_modules/`, `vendor/`, `third_party/`, `.venv/`, `dist/` or `bower_components/`. |
+| `INJECTION_TEXT_UNSCANNED` | error (0.17.0); the highest level of the signals that would have read the file | The scan could not read text the change puts in an agent instruction or Markdown file: the diff shows it as binary (a `-diff` or `binary` attribute, or non-text content), it holds a NUL character (UTF-16), it does not start as UTF-8, or it is a Git LFS pointer. Or the text is not in the diff at all: a symbolic link to text the scan does not read as instructions, a submodule, a file renamed in from outside the scan's scope, or a `working-tree-encoding` attribute that may reach such a file (then the `.gitattributes` is named). The text names up to 5 files and each reason. Look at what the named path is in the commit (`git ls-tree HEAD -- '<path>'` shows a link or a submodule), never at the rendered file only. Fix (kind `request-review`): commit the text itself under that name, or have a reviewer read what it leads to before merging. |
 | `INJECTION_TEXT_TRUNCATED` | warn; from 0.12.0 error when an instruction or Markdown file was cut | A file had more added text than the scan reads, so a finding past the cut is not seen. The text names up to 5 files. Before 0.12.0 the limits are 50,000 added lines of a file and one budget of 8,000,000 characters across the whole diff in diff order (a large generated file early in the diff can use it up before a later `AGENTS.md`), and the code is always a `warn`. From 0.12.0 there are two budgets of 8,000,000 characters each, in diff order: one for agent instruction files and Markdown files (`.md`, `.mdx`, `.markdown`, `.mdc`, any case), one for every other file; a file counts only against its own. The code is an `error` (verdict `fail`) when an instruction or Markdown file was cut, and a `warn` when only other files were (a 9 MB bundle); the text says which budget the cut files count against. `.mdown`, `.mkd` and plain text count as other files. Fix (kind `none`): check the long added text by hand, or split the change. |
 
 The scan misses encodings, homoglyphs, instructions split across lines,
@@ -1620,7 +1624,11 @@ The org policy codes are explained in [policy.md](policy.md): `POLICY_UNAVAILABL
 `POLICY_P09`, `POLICY_P11`, `POLICY_SETTINGS_INVALID` (0.4.0), and
 `POLICY_P13` (error, agent self-modification) and `POLICY_P14` (error,
 agent PR size cap), both 0.6.0. The P01 codes `NO_AGENT_SETUP_FILES` and
-`AGENT_SETUP_EXPECTED_MISSING` are raised to that rule's level.
+`AGENT_SETUP_EXPECTED_MISSING` are raised to that rule's level up to 0.16.x.
+From 0.17.0 the policy's requirement has messages of its own, marked
+`rule: "P01"` at the rule's level, and the run's own requirement (inputs,
+flags, `.pharn/ci.yml`) keeps its unmarked message at the settings' level, so
+either code can appear twice; the stronger level decides the verdict.
 
 ## A code not listed here
 

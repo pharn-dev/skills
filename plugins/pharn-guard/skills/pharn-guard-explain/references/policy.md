@@ -47,7 +47,7 @@ policy can only raise it. There is no P12 rule in 0.9.x to 0.13.x: `policy.rules
 
 | Rule | Code | Default level | What it checks |
 | ---- | ---- | ------------- | -------------- |
-| P01 | `NO_AGENT_SETUP_FILES` and `AGENT_SETUP_EXPECTED_MISSING` | error | Required agent setup: `setup.require` or `setup.expect` is set by the policy and not met. The rule raises these two codes to its severity. |
+| P01 | `NO_AGENT_SETUP_FILES` and `AGENT_SETUP_EXPECTED_MISSING` | error | Required agent setup: `setup.require` or `setup.expect` is set by the policy and not met. Up to 0.16.x the rule raises these two codes to its severity; from 0.17.0 it reports the policy's requirement in messages of its own, marked `rule: "P01"`, and never lowers the run's own. |
 | P02 | `POLICY_P02` | error (warn for `additionalDirectories`) | An `allow` rule of a settings file equals, is broader than or lies inside a `setup.forbidden_permissions` entry; `permissions.defaultMode` is `bypassPermissions` or `auto`; or `permissions.additionalDirectories` is not empty. |
 | P03 | `POLICY_P03` | error | A settings directory has no `deny` rule equal to or broader than a `setup.required_permissions_deny` entry. |
 | P04 | `POLICY_P04` | error | An MCP server, or an `enabledMcpjsonServers` name, is not in `setup.allowed_mcp_servers`, or `enableAllProjectMcpServers` is on. |
