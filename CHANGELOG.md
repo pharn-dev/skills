@@ -33,6 +33,10 @@ plugin and its version, and its tag is `<plugin>-vX.Y.Z`, for example
 
 ### Changed
 
+- Repository (no plugin version change): the README status line, its
+  Compatibility table, LIMITS and `src/phargus/README.md` name `phargus` 0.2.2
+  and `pharn-guard` 0.9.1 and say that no reviewed eval run is recorded for
+  either (CORE-1285).
 - Repository (no plugin version change): CI and the comment workflow call
   `pharn-dev/pharn-guard@94ef53047465529255121bdc5ed6c1c597a6c2e4 # v0.16.0`,
   whose report names its tool `pharn-guard`. `pharn-guard-install` still writes
@@ -65,44 +69,6 @@ plugin and its version, and its tag is `<plugin>-vX.Y.Z`, for example
 
 ### Fixed
 
-- `pharn-guard`: `pharn-guard-cover`'s `check-lines.mjs` no longer reports a
-  passing estimate (`meetsThreshold: true`, `percent: null`) from coverage it
-  could not use. A coverage file with no usable records (lcov with only `TN:`,
-  `SF:` and `end_of_record`), or coverage whose paths match no file in the
-  repository (a `DA:` record under a path outside the checkout), measured zero
-  coverable lines, which `--base` read as meeting the threshold. The helper now
-  exits 2 naming `COVERAGE_FILE_EMPTY` or `COVERAGE_PATHS_UNMATCHED`, as
-  pharn-guard and `check-coverage.mjs` report them. Valid coverage with no
-  coverable added lines still passes (CORE-1252).
-- `phargus`: `capture --file` reads a large file in bounded memory. Each line
-  was raced against one pending abort promise, which kept a reaction for every
-  line read (about 100 MiB of heap for 250,000 short records), and its abort
-  listener stayed on the signal after the read ended. One listener now wakes
-  the current wait and is removed when the read ends or fails; a signal still
-  interrupts a read waiting on a silent FIFO. A capture interrupted before its
-  read starts no longer opens the file, so a FIFO that no writer has opened no
-  longer keeps the process running (CORE-1256).
-- `phargus`: `collect --file` without `--follow` stops at `--duration-ms` and
-  on SIGINT or SIGTERM while its input, such as a FIFO, stays open and silent:
-  it prints its result and closes the dashboard. It used to wait for the next
-  line or for the writer to close. The process still exits only once the
-  writer writes or closes, because a pending read on a pipe cannot be
-  cancelled (CORE-1259).
-- `phargus`: `compare` is inconclusive when the raw samples of one recording
-  come from more than one process (`samples from more than one process`), and
-  a summary lists the distinct sample pids in `pids` (the first 100). A restart
-  under a new pid appending to the file, with no counter decrease, used to
-  compare as one process with the memory and cumulative counters of both; a
-  restart that keeps its pid still can. Before and after runs from different
-  single processes stay comparable (CORE-1258).
-- `phargus`: `compare` checks the declared measurement conditions on each side
-  before comparing them. A null, blank or wrongly typed value, or a number out
-  of range (such as `machine: null`, `workload: ""`, `requests: "100"` or
-  `windowMs: 0`), is reported as `before: invalid condition: <key>` or
-  `after: invalid condition: <key>` and the comparison is inconclusive. Before,
-  two captures declaring the same null or blank values were comparable.
-  `warmupMs: 0` stays valid; `references/verification.md` lists the accepted
-  values (CORE-1260).
 - Repository (no plugin version change): the README status line no longer
   says that `pharn-gate-fix` can tell a PR author to apply the accept label:
   `pharn-ci` 0.4.2 fixed that (CORE-373), and the line says that no eval run
@@ -198,15 +164,6 @@ plugin and its version, and its tag is `<plugin>-vX.Y.Z`, for example
   `npx skills add pharn-dev/skills --skill '*'`, the 16
   `source-command-pharn-*` skills are installed and the CLI will not remove
   them; delete them by hand (for example with `npx skills remove`).
-- `phargus`: `summarize` and `compare` check a capture manifest's `events`
-  against the event envelopes read from `events.ndjson`, counting a window that
-  lists several errors once. A different count, such as a removed final line,
-  sets `quality.eventCountMismatch` (`{ manifest, read }`) and the evidence
-  problem `event count differs from capture manifest`, so `compare` is
-  inconclusive for that side. It used to call a recording that had lost a
-  500 ms request and its server error comparable. A manifest whose `events` is
-  not a non-negative integer is refused; one without `events` is read as before
-  (CORE-1254).
 - Repository (no plugin version change): `npm run check:pins` reads each
   workflow and composite action as parsed YAML, with the `yaml` package (2.9.1,
   an exact root devDependency). It passed a tag in a flow mapping
@@ -217,6 +174,63 @@ plugin and its version, and its tag is `<plugin>-vX.Y.Z`, for example
   inputs and `env`, and fails a file that is not valid YAML at its line. The
   `Phargus (Node 24)` job installs the root before its root coverage run
   (CORE-1261).
+
+## [phargus 0.2.2] - 2026-12-20
+
+### Fixed
+
+- `phargus`: `summarize` and `compare` check a capture manifest's `events`
+  against the event envelopes read from `events.ndjson`, counting a window that
+  lists several errors once. A different count, such as a removed final line,
+  sets `quality.eventCountMismatch` (`{ manifest, read }`) and the evidence
+  problem `event count differs from capture manifest`, so `compare` is
+  inconclusive for that side. It used to call a recording that had lost a
+  500 ms request and its server error comparable. A manifest whose `events` is
+  not a non-negative integer is refused; one without `events` is read as before
+  (CORE-1254).
+- `phargus`: `capture --file` reads a large file in bounded memory. Each line
+  was raced against one pending abort promise, which kept a reaction for every
+  line read (about 100 MiB of heap for 250,000 short records), and its abort
+  listener stayed on the signal after the read ended. One listener now wakes
+  the current wait and is removed when the read ends or fails; a signal still
+  interrupts a read waiting on a silent FIFO. A capture interrupted before its
+  read starts no longer opens the file, so a FIFO that no writer has opened no
+  longer keeps the process running (CORE-1256).
+- `phargus`: `compare` is inconclusive when the raw samples of one recording
+  come from more than one process (`samples from more than one process`), and
+  a summary lists the distinct sample pids in `pids` (the first 100). A restart
+  under a new pid appending to the file, with no counter decrease, used to
+  compare as one process with the memory and cumulative counters of both; a
+  restart that keeps its pid still can. Before and after runs from different
+  single processes stay comparable (CORE-1258).
+- `phargus`: `collect --file` without `--follow` stops at `--duration-ms` and
+  on SIGINT or SIGTERM while its input, such as a FIFO, stays open and silent:
+  it prints its result and closes the dashboard. It used to wait for the next
+  line or for the writer to close. The process still exits only once the
+  writer writes or closes, because a pending read on a pipe cannot be
+  cancelled (CORE-1259).
+- `phargus`: `compare` checks the declared measurement conditions on each side
+  before comparing them. A null, blank or wrongly typed value, or a number out
+  of range (such as `machine: null`, `workload: ""`, `requests: "100"` or
+  `windowMs: 0`), is reported as `before: invalid condition: <key>` or
+  `after: invalid condition: <key>` and the comparison is inconclusive. Before,
+  two captures declaring the same null or blank values were comparable.
+  `warmupMs: 0` stays valid; `references/verification.md` lists the accepted
+  values (CORE-1260).
+
+## [pharn-guard 0.9.1] - 2026-12-20
+
+### Fixed
+
+- `pharn-guard`: `pharn-guard-cover`'s `check-lines.mjs` no longer reports a
+  passing estimate (`meetsThreshold: true`, `percent: null`) from coverage it
+  could not use. A coverage file with no usable records (lcov with only `TN:`,
+  `SF:` and `end_of_record`), or coverage whose paths match no file in the
+  repository (a `DA:` record under a path outside the checkout), measured zero
+  coverable lines, which `--base` read as meeting the threshold. The helper now
+  exits 2 naming `COVERAGE_FILE_EMPTY` or `COVERAGE_PATHS_UNMATCHED`, as
+  pharn-guard and `check-coverage.mjs` report them. Valid coverage with no
+  coverable added lines still passes (CORE-1252).
 
 ## [pharn-guard 0.9.0] - 2026-12-16
 
@@ -1389,7 +1403,9 @@ plugin and its version, and its tag is `<plugin>-vX.Y.Z`, for example
 - Evals for `pharn-cli`.
 - CI: `claude plugin validate --strict` and markdownlint.
 
-[Unreleased]: https://github.com/pharn-dev/skills/compare/pharn-guard-v0.9.0...HEAD
+[Unreleased]: https://github.com/pharn-dev/skills/compare/phargus-v0.2.2...HEAD
+[phargus 0.2.2]: https://github.com/pharn-dev/skills/compare/phargus-v0.2.1...phargus-v0.2.2
+[pharn-guard 0.9.1]: https://github.com/pharn-dev/skills/compare/pharn-guard-v0.9.0...pharn-guard-v0.9.1
 [pharn-guard 0.9.0]: https://github.com/pharn-dev/skills/compare/pharn-guard-v0.8.0...pharn-guard-v0.9.0
 [pharn-guard 0.8.0]: https://github.com/pharn-dev/skills/compare/pharn-gate-v0.7.0...pharn-guard-v0.8.0
 [pharn-gate 0.7.0]: https://github.com/pharn-dev/skills/compare/pharn-gate-v0.6.0...pharn-gate-v0.7.0
