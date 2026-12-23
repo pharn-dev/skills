@@ -33,6 +33,10 @@ plugin and its version, and its tag is `<plugin>-vX.Y.Z`, for example
 
 ### Changed
 
+- Repository (no plugin version change): CI and the comment workflow call
+  `pharn-dev/pharn-guard@6a6d6d3b686580321a73ba6cee9551fb56d09805 # v0.18.0`.
+  `pharn-guard-install` still writes 0.16.0 for users, and the eval fixtures
+  keep their pinned versions.
 - `pharn-guard-explain`: explains `INJECTION_TEXT_UNSCANNED` (pharn-guard
   0.17.0), the `rule: "P01"` messages that 0.17.0 keeps apart from the run's
   own setup messages, and that 0.17.0 skips an lcov `DA` record with an empty
