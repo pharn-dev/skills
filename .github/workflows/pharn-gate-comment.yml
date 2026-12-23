@@ -47,7 +47,7 @@ jobs:
       # The Action's repository is pharn-dev/pharn-guard since 2026-12-15. GitHub does not redirect an action of a
       # renamed repository, so the step names the new path (CORE-1221).
       - if: steps.download.outcome == 'success'
-        uses: pharn-dev/pharn-guard@94ef53047465529255121bdc5ed6c1c597a6c2e4 # v0.16.0
+        uses: pharn-dev/pharn-guard@6a6d6d3b686580321a73ba6cee9551fb56d09805 # v0.18.0
         timeout-minutes: 5
         with:
           # The two reports .pharn/ci.yml names, in the artifact ci.yml uploads from the workspace.
